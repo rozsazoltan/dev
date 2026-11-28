@@ -60,11 +60,12 @@ export async function measureContext(sessionID: string, source: ContextSource, t
   const windowChars = messages.reduce((total, message) => total + estimateChars(message), 0)
   const windowTokens = Math.ceil(windowChars / CHARS_PER_TOKEN)
   const anchored = anchorTokens + Math.ceil(estimatedChars / CHARS_PER_TOKEN)
-  // Only the text actually present in the window can be verified here. A provider-reported anchor is
-  // cumulative on some hosts, so it is capped by the window estimate instead of tripping a hard gate
-  // on a number the transcript cannot support.
-  const capped = windowTokens > 0 && anchored > windowTokens
-  const tokens = windowTokens > 0 ? Math.min(anchored, windowTokens) : anchored
+  // Only the text actually present in the window can be verified here. The anchor is replaced by the
+  // window estimate only when the anchor alone already exceeds it, which is the case the transcript
+  // can establish as invalid (a cumulative or misreported counter). A plausible anchor keeps its
+  // reported value even when the tail pushes the total over the hard limit.
+  const capped = windowTokens > 0 && anchorTokens > windowTokens
+  const tokens = capped ? windowTokens : anchored
   return {
     tokens,
     source: !capped && !tail.length ? "measured" : "estimated",
