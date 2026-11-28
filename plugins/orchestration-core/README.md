@@ -83,11 +83,12 @@ first, reads it back, and only then deletes the temporary source; unverified tem
 cannot be promoted.
 
 `orchestration_temp_purge` is a dry run by default. Deletion requires `temporaryCleanup: true` and is
-intended for an independent scheduler:
+intended for an independent scheduler. The CLI reads its two switches from its own flags, so it needs
+no plugin options file:
 
 ```sh
-node --experimental-strip-types src/purge-cli.ts          # dry run
-node --experimental-strip-types src/purge-cli.ts --apply  # delete expired temporary docs
+node --experimental-strip-types src/purge-cli.ts --temporary-memory                     # dry run
+node --experimental-strip-types src/purge-cli.ts --temporary-memory --temporary-cleanup --apply
 ```
 
 Deletion only touches documents tagged `type:temporary-memory` whose `expires_at` has passed; a
