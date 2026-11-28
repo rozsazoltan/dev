@@ -208,8 +208,12 @@ export class MemoryManager {
 }
 
 function projectID(input: string): string {
-  const slug = input.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60)
-  return `project-memory:${slug || digest(input).slice(0, 12)}`
+  const prefix = "project-memory:"
+  const trimmed = input.trim()
+  const body = trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed
+  const slug = body.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60)
+  // A canonical ID keeps its prefix, so a replace finds the existing document instead of creating one.
+  return `${prefix}${slug || digest(input).slice(0, 12)}`
 }
 
 function digest(value: string): string {
