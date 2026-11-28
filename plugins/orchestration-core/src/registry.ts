@@ -15,7 +15,7 @@ const SECRET_PATTERNS: Array<{ kind: string; pattern: RegExp }> = [
   { kind: "slack-token", pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g },
   { kind: "api-key", pattern: /\bsk-[A-Za-z0-9_-]{16,}\b/g },
   { kind: "bearer-token", pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi },
-  { kind: "credential", pattern: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*["']?[^\s"',;]{6,}/gi },
+  { kind: "credential", pattern: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)["']?\s*[:=]\s*["']?[^\s"',;]{6,}/gi },
 ]
 
 /** Removes obvious secrets before a prompt leaves the process; the redaction kinds are recorded. */
