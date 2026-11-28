@@ -168,6 +168,15 @@ export class Registry {
     return parseRecord(id, document?.original_text)
   }
 
+  /**
+   * While a retain is still pending, the journal entry is newer than the stored document, so a state
+   * change must build on it; reading the server copy would overwrite the unsynchronized change.
+   */
+  async #load(sessionID: string, id: string): Promise<RequestRecord> {
+    const pending = await this.#state.update(sessionID, (state) => state.outbox.find((entry) => entry.documentID === id)?.text)
+    return pending ? parseRecord(id, pending) : this.get(id)
+  }
+
   async list(input: { status?: RequestStatus; limit?: number; offset?: number } = {}): Promise<{ records: RequestRecord[]; unreadable: number }> {
     const page = await this.#client.listDocuments({ tags: [REGISTRY_TAG], limit: input.limit ?? 50, offset: input.offset ?? 0 })
     const records: RequestRecord[] = []
@@ -190,7 +199,7 @@ export class Registry {
     id: string,
     input: TransitionInput & { requirements?: Array<{ id: string; text?: string; status?: RequestStatus; note?: string; evidence?: string[] }> },
   ): Promise<RequestRecord> {
-    const record = await this.get(id)
+    const record = await this.#load(sessionID, id)
     const at = new Date().toISOString()
     if (input.requirements?.length) {
       for (const patch of input.requirements) {
