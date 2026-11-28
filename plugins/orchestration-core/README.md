@@ -115,7 +115,8 @@ looks cumulative, and `detail` says so. No telemetry means thresholds stay inact
   is not the provider window, so a wrong reading must never block work. Enable it only where the reported
   usage is known to be per-request.
 
-One reminder per anchor; the cooldown defaults to ten minutes.
+One reminder per anchor, at least `nudgeCooldownMs` (default ten minutes) between two reminders, and an
+undelivered reminder is retried on the next measurement.
 
 ### Orchestrator policy injection
 

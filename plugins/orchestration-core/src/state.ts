@@ -10,7 +10,7 @@ export interface SessionState {
   captured: Record<string, string>
   outbox: OutboxEntry[]
   delegations: DelegationRecord[]
-  context: { anchorTokens?: number; anchorAt?: string; estimatedChars?: number; nudgedAnchor?: string }
+  context: { anchorTokens?: number; anchorAt?: string; estimatedChars?: number; nudgedAnchor?: string; nudgedAt?: string }
   lastRequestID?: string
 }
 

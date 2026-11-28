@@ -24,26 +24,36 @@ export default Plugin.define({
     const registry = new Registry(client, store, projectDir)
     const memory = new MemoryManager(client, config)
 
-    /** One reminder per measured anchor; the prompt and tool hooks share the same cooldown. */
+    /** One reminder per measured anchor, at least one cooldown apart; a failed delivery retries later. */
     const nudge = async (sessionID: string, reading: ContextReading): Promise<void> => {
       const notice = thresholdMessage(reading, config)
       if (!notice || reading.threshold === "ok") return
       const anchor = reading.anchorAt ?? `${reading.tokens ?? 0}`
-      const shouldNudge = await store.update(sessionID, (state) => {
+      const ready = await store.update(sessionID, (state) => {
         if (state.context.nudgedAnchor === anchor) return false
+        const last = state.context.nudgedAt ? Date.parse(state.context.nudgedAt) : Number.NaN
+        if (Number.isFinite(last) && Date.now() - last < config.nudgeCooldownMs) return false
+        return true
+      })
+      if (!ready) return
+      try {
+        await ctx.session.synthetic({
+          sessionID,
+          text: notice,
+          description: "Orchestration context budget",
+          resume: false,
+        })
+      } catch {
+        // Undelivered: leave the anchor unrecorded so the next measurement tries again.
+        return
+      }
+      await store.update(sessionID, (state) => {
         state.context.nudgedAnchor = anchor
+        state.context.nudgedAt = new Date().toISOString()
         state.context.anchorTokens = reading.tokens
         state.context.anchorAt = reading.anchorAt
         state.context.estimatedChars = reading.estimatedChars
-        return true
       })
-      if (!shouldNudge) return
-      await ctx.session.synthetic({
-        sessionID,
-        text: notice,
-        description: "Orchestration context budget",
-        resume: false,
-      }).catch(() => undefined)
     }
 
     await ctx.session.hook("prompt", async (input) => {
