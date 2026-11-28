@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { resolveConfig } from "./config.ts"
 import { measureContext, thresholdMessage, toolAllowedAtHardLimit } from "./context.ts"
+import type { ContextReading } from "./types.ts"
 import { HindsightClient } from "./hindsight.ts"
 import { MemoryManager } from "./memory.ts"
 import { DEFAULT_POLICY, omoSlimAvailable, POLICY_DESCRIPTION } from "./policy.ts"
@@ -23,24 +24,8 @@ export default Plugin.define({
     const registry = new Registry(client, store, projectDir)
     const memory = new MemoryManager(client, config)
 
-    await ctx.session.hook("prompt", async (input) => {
-      const sessionID = input.sessionID
-      // Retry journaled Hindsight writes on every turn; a failed write is never dropped.
-      await store.update(sessionID, async (state) => {
-        await flushOutbox(client, state)
-      }).catch(() => undefined)
-
-      const promptText = input.prompt?.text ?? ""
-      if (config.promptRegistry && promptText.trim()) {
-        const metadata = (input.metadata ?? undefined) as Record<string, unknown> | undefined
-        if (!isSyntheticPrompt(promptText, metadata)) {
-          // Capture is best effort on this turn; the journal or Hindsight write reports its own state.
-          await registry.capture({ sessionID, messageID: input.messageID, text: promptText, metadata }).catch(() => undefined)
-        }
-      }
-
-      if (!config.contextGuard) return
-      const reading = await measureContext(sessionID, ctx.session, config)
+    /** One reminder per measured anchor; the prompt and tool hooks share the same cooldown. */
+    const nudge = async (sessionID: string, reading: ContextReading): Promise<void> => {
       const notice = thresholdMessage(reading, config)
       if (!notice || reading.threshold === "ok") return
       const anchor = reading.anchorAt ?? `${reading.tokens ?? 0}`
@@ -59,6 +44,26 @@ export default Plugin.define({
         description: "Orchestration context budget",
         resume: false,
       }).catch(() => undefined)
+    }
+
+    await ctx.session.hook("prompt", async (input) => {
+      const sessionID = input.sessionID
+      // Retry journaled Hindsight writes on every turn; a failed write is never dropped.
+      await store.update(sessionID, async (state) => {
+        await flushOutbox(client, state)
+      }).catch(() => undefined)
+
+      const promptText = input.prompt?.text ?? ""
+      if (config.promptRegistry && promptText.trim()) {
+        const metadata = (input.metadata ?? undefined) as Record<string, unknown> | undefined
+        if (!isSyntheticPrompt(promptText, metadata)) {
+          // Capture is best effort on this turn; the journal or Hindsight write reports its own state.
+          await registry.capture({ sessionID, messageID: input.messageID, text: promptText, metadata }).catch(() => undefined)
+        }
+      }
+
+      if (!config.contextGuard) return
+      await nudge(sessionID, await measureContext(sessionID, ctx.session, config))
     })
 
     await ctx.session.hook("context", async (input) => {
@@ -78,12 +83,15 @@ export default Plugin.define({
     })
 
     await ctx.tool.hook("execute.before", async (input) => {
-      if (!config.contextGuard || !config.hardGate) return
+      if (!config.contextGuard) return
       if (toolAllowedAtHardLimit(input.tool, config)) return
       const reading = await measureContext(input.sessionID, ctx.session, config)
-      if (reading.threshold !== "hard") return
-      const notice = thresholdMessage(reading, config)
-      if (notice) throw new Error(notice)
+      if (reading.threshold === "hard" && config.hardGate) {
+        const notice = thresholdMessage(reading, config)
+        if (notice) throw new Error(notice)
+      }
+      // Blocking stays opt-in, but the threshold reminder is useful during a long tool run too.
+      await nudge(input.sessionID, reading)
     })
   },
 })
