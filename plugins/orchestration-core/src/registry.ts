@@ -244,7 +244,7 @@ export class Registry {
           const note = patch.note ?? input.note
           const evidence = patch.evidence ?? input.evidence
           assertTransition(requirement.status, { status: patch.status, note, ...(evidence ? { evidence } : {}), ...callerControls })
-          const event: StatusEvent = { at, status: patch.status, note, ...(patch.evidence ? { evidence: patch.evidence } : {}) }
+          const event: StatusEvent = { at, status: patch.status, note, ...(evidence ? { evidence } : {}) }
           requirement.status = patch.status
           requirement.history.push(event)
         }
