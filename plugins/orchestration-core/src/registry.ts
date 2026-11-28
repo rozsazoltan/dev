@@ -224,7 +224,12 @@ export class Registry {
         const requirement = record.requirements.find((item) => item.id === patch.id)
         if (!requirement) {
           if (!patch.text?.trim()) throw new Error(`New requirement ${patch.id} needs text.`)
-          record.requirements.push({ id: patch.id, text: patch.text, status: patch.status ?? "pending", history: [] })
+          const status = patch.status ?? "pending"
+          const note = patch.note ?? input.note
+          const evidence = patch.evidence ?? input.evidence
+          // No previous state exists, so the policy runs from the neutral `pending` start.
+          assertTransition("pending", { status, note, ...(evidence ? { evidence } : {}), ...(input.userWithdrawal ? { userWithdrawal: true } : {}), ...(input.replacementID ? { replacementID: input.replacementID } : {}) })
+          record.requirements.push({ id: patch.id, text: patch.text, status, history: [{ at, status, note, ...(evidence ? { evidence } : {}) }] })
           continue
         }
         if (patch.text) requirement.text = patch.text
