@@ -66,6 +66,12 @@ failed/not-applicable need evidence; cancellation needs explicit user withdrawal
 the replacing request ID; reopening a terminal request needs `reopen`. Multi-part requests keep
 per-requirement status, and the aggregate status is derived from them.
 
+A request-level status may be set explicitly only where the aggregate cannot express it. `completed`
+requires every requirement to be `completed`, and `not_applicable` requires all of them to be
+`not_applicable`, so a caller cannot mark a request finished while a requirement is still open.
+Explicit `cancelled`, `superseded`, `failed` and `blocked` stay available, because a request can end
+that way while its requirement list is not uniform.
+
 ### Project memory
 
 Durable facts use `project-memory:<slug>` IDs and require evidence or an explicit user decision.

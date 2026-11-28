@@ -252,6 +252,10 @@ export class Registry {
     }
     const derived = requirementStatus(record.requirements)
     const target = input.status ?? derived
+    // The aggregate cannot express every ending, but it must never be overridden into a success.
+    if ((target === "completed" || target === "not_applicable") && derived !== target) {
+      throw new Error(`Request cannot be ${target.replace("_", " ")} while its requirements are ${derived}; update the requirements first.`)
+    }
     if (target !== record.status) {
       assertTransition(record.status, { ...input, status: target })
       record.status = target
