@@ -45,7 +45,10 @@ export async function measureContext(sessionID: string, source: ContextSource, t
     const message = messages[index]
     if (message?.type !== "assistant" || !message.tokens) continue
     anchorIndex = index
-    anchorTokens = message.tokens.input + message.tokens.cache.read + message.tokens.cache.write
+    // The next request re-sends the anchor's output, and reasoning usually counts inside output, so
+    // max avoids double counting on providers that report it separately.
+    const generated = Math.max(message.tokens.output, message.tokens.reasoning)
+    anchorTokens = message.tokens.input + message.tokens.cache.read + message.tokens.cache.write + generated
     anchorAt = message.time?.created ? new Date(message.time.created).toISOString() : undefined
     break
   }

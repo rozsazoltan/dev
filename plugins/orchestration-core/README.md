@@ -95,10 +95,11 @@ failed deletion is reported and retried by the next run.
 
 ### Context budget
 
-The active context is the last completed assistant message's prompt tokens (`input + cache.read +
-cache.write`), capped at an estimate of the text actually present in the session (four characters per
-token). The cap wins when provider usage looks cumulative, and `detail` says so. No telemetry means
-thresholds stay inactive and the plugin says so.
+The active context is the last completed assistant message re-sent in the next request: its prompt tokens
+(`input + cache.read + cache.write`) plus its generated tokens, where the generated value is
+`max(output, reasoning)` because reasoning normally counts inside output. That is capped at an estimate of
+the text actually present in the session (four characters per token). The cap wins when provider usage
+looks cumulative, and `detail` says so. No telemetry means thresholds stay inactive and the plugin says so.
 
 - `softLimit` (default 100000): prefers compression at the next closed chapter.
 - `compressLimit` (default 150000): injects a synthetic reminder to checkpoint and compress.
