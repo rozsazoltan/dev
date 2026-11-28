@@ -68,6 +68,10 @@ export interface TransitionInput {
   reopen?: boolean
 }
 
+export type TransitionArgs = TransitionInput & {
+  requirements?: Array<{ id: string; text?: string; status?: RequestStatus; note?: string; evidence?: string[] }>
+}
+
 /** Enforces the brief's transition rules instead of trusting a caller's status string. */
 export function assertTransition(from: RequestStatus, input: TransitionInput & { status: RequestStatus }): void {
   if (!REQUEST_STATUSES.includes(input.status)) throw new Error(`Unknown request status: ${input.status}`)
@@ -115,6 +119,7 @@ export class Registry {
   readonly #client: HindsightClient
   readonly #state: StateStore
   readonly #project: string
+  readonly #locks = new Map<string, Promise<unknown>>()
 
   constructor(client: HindsightClient, state: StateStore, project: string) {
     this.#client = client
@@ -194,11 +199,24 @@ export class Registry {
     return { records, unreadable }
   }
 
-  async transition(
-    sessionID: string,
-    id: string,
-    input: TransitionInput & { requirements?: Array<{ id: string; text?: string; status?: RequestStatus; note?: string; evidence?: string[] }> },
-  ): Promise<RequestRecord> {
+  /**
+   * Serialises the whole read-modify-write per request ID, so two transitions of the same record
+   * cannot both start from one base and overwrite each other. The per-session journal queue does not
+   * cover this: different sessions may update the same record. A concurrent writer in another process
+   * is still last-write-wins, because Hindsight has no conditional write.
+   */
+  async #exclusive<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.#locks.get(id) ?? Promise.resolve()
+    const next = previous.then(work, work)
+    this.#locks.set(id, next.catch(() => undefined))
+    return next
+  }
+
+  async transition(sessionID: string, id: string, input: TransitionArgs): Promise<RequestRecord> {
+    return this.#exclusive(id, () => this.#applyTransition(sessionID, id, input))
+  }
+
+  async #applyTransition(sessionID: string, id: string, input: TransitionArgs): Promise<RequestRecord> {
     const record = await this.#load(sessionID, id)
     const at = new Date().toISOString()
     if (input.requirements?.length) {
