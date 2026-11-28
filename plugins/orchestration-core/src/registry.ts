@@ -222,42 +222,51 @@ export class Registry {
     return record
   }
 
-  /** Writes the authoritative document, falling back to the outbox journal on failure. */
+  /**
+   * Writes the authoritative document. The journal entry is written before the network call and
+   * removed only after Hindsight accepts the record, so an interrupted call stays retryable:
+   * `capture` already marked the message as captured and will not attempt it again.
+   */
   async #persist(sessionID: string, record: RequestRecord): Promise<void> {
     const text = JSON.stringify(record, null, 2)
     const tags = tagsFor(record)
     const metadata = metadataFor(record)
+    await this.#state.update(sessionID, (state) => {
+      const existing = state.outbox.find((entry) => entry.documentID === record.id)
+      if (existing) {
+        existing.text = text
+        existing.tags = tags
+        existing.metadata = metadata
+      } else {
+        state.outbox.push({
+          id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          kind: "retain",
+          documentID: record.id,
+          text,
+          tags,
+          metadata,
+          attempts: 0,
+          createdAt: new Date().toISOString(),
+        })
+      }
+      state.lastRequestID = record.id
+    })
     try {
       await this.#client.retainDocument({ documentID: record.id, text, tags, metadata, replace: true })
-      await this.#state.update(sessionID, (state) => {
-        state.outbox = state.outbox.filter((entry) => entry.documentID !== record.id)
-        state.lastRequestID = record.id
-      })
     } catch (error) {
       const message = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"
       await this.#state.update(sessionID, (state) => {
-        const existing = state.outbox.find((entry) => entry.documentID === record.id)
-        if (existing) {
-          existing.text = text
-          existing.tags = tags
-          existing.metadata = metadata
-          existing.lastError = message
-        } else {
-          state.outbox.push({
-            id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            kind: "retain",
-            documentID: record.id,
-            text,
-            tags,
-            metadata,
-            attempts: 1,
-            lastError: message,
-            createdAt: new Date().toISOString(),
-          })
+        const entry = state.outbox.find((item) => item.documentID === record.id)
+        if (entry) {
+          entry.attempts += 1
+          entry.lastError = message
         }
-        state.lastRequestID = record.id
       })
+      return
     }
+    await this.#state.update(sessionID, (state) => {
+      state.outbox = state.outbox.filter((entry) => entry.documentID !== record.id)
+    })
   }
 }
 
