@@ -219,6 +219,13 @@ export class Registry {
   async #applyTransition(sessionID: string, id: string, input: TransitionArgs): Promise<RequestRecord> {
     const record = await this.#load(sessionID, id)
     const at = new Date().toISOString()
+    // The caller's consent and supersession controls apply to a requirement patch as well, otherwise a
+    // requirement could never be cancelled, superseded or reopened.
+    const callerControls = {
+      ...(input.userWithdrawal ? { userWithdrawal: true } : {}),
+      ...(input.replacementID ? { replacementID: input.replacementID } : {}),
+      ...(input.reopen ? { reopen: true } : {}),
+    }
     if (input.requirements?.length) {
       for (const patch of input.requirements) {
         const requirement = record.requirements.find((item) => item.id === patch.id)
@@ -228,14 +235,16 @@ export class Registry {
           const note = patch.note ?? input.note
           const evidence = patch.evidence ?? input.evidence
           // No previous state exists, so the policy runs from the neutral `pending` start.
-          assertTransition("pending", { status, note, ...(evidence ? { evidence } : {}), ...(input.userWithdrawal ? { userWithdrawal: true } : {}), ...(input.replacementID ? { replacementID: input.replacementID } : {}) })
+          assertTransition("pending", { status, note, ...(evidence ? { evidence } : {}), ...callerControls })
           record.requirements.push({ id: patch.id, text: patch.text, status, history: [{ at, status, note, ...(evidence ? { evidence } : {}) }] })
           continue
         }
         if (patch.text) requirement.text = patch.text
         if (patch.status && patch.status !== requirement.status) {
-          assertTransition(requirement.status, { status: patch.status, note: patch.note ?? input.note, evidence: patch.evidence ?? input.evidence })
-          const event: StatusEvent = { at, status: patch.status, note: patch.note ?? input.note, ...(patch.evidence ? { evidence: patch.evidence } : {}) }
+          const note = patch.note ?? input.note
+          const evidence = patch.evidence ?? input.evidence
+          assertTransition(requirement.status, { status: patch.status, note, ...(evidence ? { evidence } : {}), ...callerControls })
+          const event: StatusEvent = { at, status: patch.status, note, ...(patch.evidence ? { evidence: patch.evidence } : {}) }
           requirement.status = patch.status
           requirement.history.push(event)
         }
