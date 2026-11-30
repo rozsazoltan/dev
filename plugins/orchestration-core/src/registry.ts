@@ -15,7 +15,7 @@ const SECRET_PATTERNS: Array<{ kind: string; pattern: RegExp }> = [
   { kind: "slack-token", pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g },
   { kind: "api-key", pattern: /\bsk-[A-Za-z0-9_-]{16,}\b/g },
   { kind: "bearer-token", pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi },
-  { kind: "credential", pattern: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*["']?[^\s"',;]{6,}/gi },
+  { kind: "credential", pattern: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)["']?\s*[:=]\s*["']?[^\s"',;]{6,}/gi },
 ]
 
 /** Removes obvious secrets before a prompt leaves the process; the redaction kinds are recorded. */
@@ -68,6 +68,10 @@ export interface TransitionInput {
   reopen?: boolean
 }
 
+export type TransitionArgs = TransitionInput & {
+  requirements?: Array<{ id: string; text?: string; status?: RequestStatus; note?: string; evidence?: string[] }>
+}
+
 /** Enforces the brief's transition rules instead of trusting a caller's status string. */
 export function assertTransition(from: RequestStatus, input: TransitionInput & { status: RequestStatus }): void {
   if (!REQUEST_STATUSES.includes(input.status)) throw new Error(`Unknown request status: ${input.status}`)
@@ -115,6 +119,7 @@ export class Registry {
   readonly #client: HindsightClient
   readonly #state: StateStore
   readonly #project: string
+  readonly #locks = new Map<string, Promise<unknown>>()
 
   constructor(client: HindsightClient, state: StateStore, project: string) {
     this.#client = client
@@ -168,6 +173,15 @@ export class Registry {
     return parseRecord(id, document?.original_text)
   }
 
+  /**
+   * While a retain is still pending, the journal entry is newer than the stored document, so a state
+   * change must build on it; reading the server copy would overwrite the unsynchronized change.
+   */
+  async #load(sessionID: string, id: string): Promise<RequestRecord> {
+    const pending = await this.#state.update(sessionID, (state) => state.outbox.find((entry) => entry.documentID === id)?.text)
+    return pending ? parseRecord(id, pending) : this.get(id)
+  }
+
   async list(input: { status?: RequestStatus; limit?: number; offset?: number } = {}): Promise<{ records: RequestRecord[]; unreadable: number }> {
     const page = await this.#client.listDocuments({ tags: [REGISTRY_TAG], limit: input.limit ?? 50, offset: input.offset ?? 0 })
     const records: RequestRecord[] = []
@@ -185,25 +199,52 @@ export class Registry {
     return { records, unreadable }
   }
 
-  async transition(
-    sessionID: string,
-    id: string,
-    input: TransitionInput & { requirements?: Array<{ id: string; text?: string; status?: RequestStatus; note?: string; evidence?: string[] }> },
-  ): Promise<RequestRecord> {
-    const record = await this.get(id)
+  /**
+   * Serialises the whole read-modify-write per request ID, so two transitions of the same record
+   * cannot both start from one base and overwrite each other. The per-session journal queue does not
+   * cover this: different sessions may update the same record. A concurrent writer in another process
+   * is still last-write-wins, because Hindsight has no conditional write.
+   */
+  async #exclusive<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.#locks.get(id) ?? Promise.resolve()
+    const next = previous.then(work, work)
+    this.#locks.set(id, next.catch(() => undefined))
+    return next
+  }
+
+  async transition(sessionID: string, id: string, input: TransitionArgs): Promise<RequestRecord> {
+    return this.#exclusive(id, () => this.#applyTransition(sessionID, id, input))
+  }
+
+  async #applyTransition(sessionID: string, id: string, input: TransitionArgs): Promise<RequestRecord> {
+    const record = await this.#load(sessionID, id)
     const at = new Date().toISOString()
+    // The caller's consent and supersession controls apply to a requirement patch as well, otherwise a
+    // requirement could never be cancelled, superseded or reopened.
+    const callerControls = {
+      ...(input.userWithdrawal ? { userWithdrawal: true } : {}),
+      ...(input.replacementID ? { replacementID: input.replacementID } : {}),
+      ...(input.reopen ? { reopen: true } : {}),
+    }
     if (input.requirements?.length) {
       for (const patch of input.requirements) {
         const requirement = record.requirements.find((item) => item.id === patch.id)
         if (!requirement) {
           if (!patch.text?.trim()) throw new Error(`New requirement ${patch.id} needs text.`)
-          record.requirements.push({ id: patch.id, text: patch.text, status: patch.status ?? "pending", history: [] })
+          const status = patch.status ?? "pending"
+          const note = patch.note ?? input.note
+          const evidence = patch.evidence ?? input.evidence
+          // No previous state exists, so the policy runs from the neutral `pending` start.
+          assertTransition("pending", { status, note, ...(evidence ? { evidence } : {}), ...callerControls })
+          record.requirements.push({ id: patch.id, text: patch.text, status, history: [{ at, status, note, ...(evidence ? { evidence } : {}) }] })
           continue
         }
         if (patch.text) requirement.text = patch.text
         if (patch.status && patch.status !== requirement.status) {
-          assertTransition(requirement.status, { status: patch.status, note: patch.note ?? input.note, evidence: patch.evidence ?? input.evidence })
-          const event: StatusEvent = { at, status: patch.status, note: patch.note ?? input.note, ...(patch.evidence ? { evidence: patch.evidence } : {}) }
+          const note = patch.note ?? input.note
+          const evidence = patch.evidence ?? input.evidence
+          assertTransition(requirement.status, { status: patch.status, note, ...(evidence ? { evidence } : {}), ...callerControls })
+          const event: StatusEvent = { at, status: patch.status, note, ...(evidence ? { evidence } : {}) }
           requirement.status = patch.status
           requirement.history.push(event)
         }
@@ -211,6 +252,10 @@ export class Registry {
     }
     const derived = requirementStatus(record.requirements)
     const target = input.status ?? derived
+    // The aggregate cannot express every ending, but it must never be overridden into a success.
+    if ((target === "completed" || target === "not_applicable") && derived !== target) {
+      throw new Error(`Request cannot be ${target.replace("_", " ")} while its requirements are ${derived}; update the requirements first.`)
+    }
     if (target !== record.status) {
       assertTransition(record.status, { ...input, status: target })
       record.status = target
@@ -222,42 +267,51 @@ export class Registry {
     return record
   }
 
-  /** Writes the authoritative document, falling back to the outbox journal on failure. */
+  /**
+   * Writes the authoritative document. The journal entry is written before the network call and
+   * removed only after Hindsight accepts the record, so an interrupted call stays retryable:
+   * `capture` already marked the message as captured and will not attempt it again.
+   */
   async #persist(sessionID: string, record: RequestRecord): Promise<void> {
     const text = JSON.stringify(record, null, 2)
     const tags = tagsFor(record)
     const metadata = metadataFor(record)
+    await this.#state.update(sessionID, (state) => {
+      const existing = state.outbox.find((entry) => entry.documentID === record.id)
+      if (existing) {
+        existing.text = text
+        existing.tags = tags
+        existing.metadata = metadata
+      } else {
+        state.outbox.push({
+          id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          kind: "retain",
+          documentID: record.id,
+          text,
+          tags,
+          metadata,
+          attempts: 0,
+          createdAt: new Date().toISOString(),
+        })
+      }
+      state.lastRequestID = record.id
+    })
     try {
       await this.#client.retainDocument({ documentID: record.id, text, tags, metadata, replace: true })
-      await this.#state.update(sessionID, (state) => {
-        state.outbox = state.outbox.filter((entry) => entry.documentID !== record.id)
-        state.lastRequestID = record.id
-      })
     } catch (error) {
       const message = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"
       await this.#state.update(sessionID, (state) => {
-        const existing = state.outbox.find((entry) => entry.documentID === record.id)
-        if (existing) {
-          existing.text = text
-          existing.tags = tags
-          existing.metadata = metadata
-          existing.lastError = message
-        } else {
-          state.outbox.push({
-            id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            kind: "retain",
-            documentID: record.id,
-            text,
-            tags,
-            metadata,
-            attempts: 1,
-            lastError: message,
-            createdAt: new Date().toISOString(),
-          })
+        const entry = state.outbox.find((item) => item.documentID === record.id)
+        if (entry) {
+          entry.attempts += 1
+          entry.lastError = message
         }
-        state.lastRequestID = record.id
       })
+      return
     }
+    await this.#state.update(sessionID, (state) => {
+      state.outbox = state.outbox.filter((entry) => entry.documentID !== record.id)
+    })
   }
 }
 

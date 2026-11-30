@@ -5,14 +5,19 @@ import { MemoryManager } from "./memory.ts"
 
 /**
  * Independent temporary-memory cleanup for a scheduler (cron/systemd timer) that runs while
- * OpenCode is closed. Dry run unless --apply, and deletion still requires temporaryCleanup.
+ * OpenCode is closed. Dry run unless --apply, and deletion still requires --temporary-cleanup.
+ * Both switches default to off, so the plugin options file is never needed here.
  */
 const args = new Set(process.argv.slice(2))
 const dryRun = !args.has("--apply")
 const projectDir = process.env.ORCHESTRATION_PROJECT_DIR ?? process.cwd()
 
 try {
-  const config = resolveConfig(undefined, process.env, projectDir)
+  const config = resolveConfig(
+    { temporaryMemory: args.has("--temporary-memory"), temporaryCleanup: args.has("--temporary-cleanup") },
+    process.env,
+    projectDir,
+  )
   if (!config.temporaryMemory) {
     console.error("temporaryMemory is disabled; nothing to purge.")
     process.exit(0)

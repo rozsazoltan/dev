@@ -66,6 +66,12 @@ failed/not-applicable need evidence; cancellation needs explicit user withdrawal
 the replacing request ID; reopening a terminal request needs `reopen`. Multi-part requests keep
 per-requirement status, and the aggregate status is derived from them.
 
+A request-level status may be set explicitly only where the aggregate cannot express it. `completed`
+requires every requirement to be `completed`, and `not_applicable` requires all of them to be
+`not_applicable`, so a caller cannot mark a request finished while a requirement is still open.
+Explicit `cancelled`, `superseded`, `failed` and `blocked` stay available, because a request can end
+that way while its requirement list is not uniform.
+
 ### Project memory
 
 Durable facts use `project-memory:<slug>` IDs and require evidence or an explicit user decision.
@@ -83,11 +89,12 @@ first, reads it back, and only then deletes the temporary source; unverified tem
 cannot be promoted.
 
 `orchestration_temp_purge` is a dry run by default. Deletion requires `temporaryCleanup: true` and is
-intended for an independent scheduler:
+intended for an independent scheduler. The CLI reads its two switches from its own flags, so it needs
+no plugin options file:
 
 ```sh
-node --experimental-strip-types src/purge-cli.ts          # dry run
-node --experimental-strip-types src/purge-cli.ts --apply  # delete expired temporary docs
+node --experimental-strip-types src/purge-cli.ts --temporary-memory                     # dry run
+node --experimental-strip-types src/purge-cli.ts --temporary-memory --temporary-cleanup --apply
 ```
 
 Deletion only touches documents tagged `type:temporary-memory` whose `expires_at` has passed; a
@@ -95,10 +102,11 @@ failed deletion is reported and retried by the next run.
 
 ### Context budget
 
-The active context is the last completed assistant message's prompt tokens (`input + cache.read +
-cache.write`), capped at an estimate of the text actually present in the session (four characters per
-token). The cap wins when provider usage looks cumulative, and `detail` says so. No telemetry means
-thresholds stay inactive and the plugin says so.
+The active context is the last completed assistant message re-sent in the next request: its prompt tokens
+(`input + cache.read + cache.write`) plus its generated tokens, where the generated value is
+`max(output, reasoning)` because reasoning normally counts inside output. That is capped at an estimate of
+the text actually present in the session (four characters per token). The cap wins when provider usage
+looks cumulative, and `detail` says so. No telemetry means thresholds stay inactive and the plugin says so.
 
 - `softLimit` (default 100000): prefers compression at the next closed chapter.
 - `compressLimit` (default 150000): injects a synthetic reminder to checkpoint and compress.
@@ -107,7 +115,8 @@ thresholds stay inactive and the plugin says so.
   is not the provider window, so a wrong reading must never block work. Enable it only where the reported
   usage is known to be per-request.
 
-One reminder per anchor; the cooldown defaults to ten minutes.
+One reminder per anchor, at least `nudgeCooldownMs` (default ten minutes) between two reminders, and an
+undelivered reminder is retried on the next measurement.
 
 ### Orchestrator policy injection
 

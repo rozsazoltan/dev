@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { resolveConfig } from "./config.ts"
 import { measureContext, thresholdMessage, toolAllowedAtHardLimit } from "./context.ts"
+import type { ContextReading } from "./types.ts"
 import { HindsightClient } from "./hindsight.ts"
 import { MemoryManager } from "./memory.ts"
 import { DEFAULT_POLICY, omoSlimAvailable, POLICY_DESCRIPTION } from "./policy.ts"
@@ -23,6 +24,38 @@ export default Plugin.define({
     const registry = new Registry(client, store, projectDir)
     const memory = new MemoryManager(client, config)
 
+    /** One reminder per measured anchor, at least one cooldown apart; a failed delivery retries later. */
+    const nudge = async (sessionID: string, reading: ContextReading): Promise<void> => {
+      const notice = thresholdMessage(reading, config)
+      if (!notice || reading.threshold === "ok") return
+      const anchor = reading.anchorAt ?? `${reading.tokens ?? 0}`
+      const ready = await store.update(sessionID, (state) => {
+        if (state.context.nudgedAnchor === anchor) return false
+        const last = state.context.nudgedAt ? Date.parse(state.context.nudgedAt) : Number.NaN
+        if (Number.isFinite(last) && Date.now() - last < config.nudgeCooldownMs) return false
+        return true
+      })
+      if (!ready) return
+      try {
+        await ctx.session.synthetic({
+          sessionID,
+          text: notice,
+          description: "Orchestration context budget",
+          resume: false,
+        })
+      } catch {
+        // Undelivered: leave the anchor unrecorded so the next measurement tries again.
+        return
+      }
+      await store.update(sessionID, (state) => {
+        state.context.nudgedAnchor = anchor
+        state.context.nudgedAt = new Date().toISOString()
+        state.context.anchorTokens = reading.tokens
+        state.context.anchorAt = reading.anchorAt
+        state.context.estimatedChars = reading.estimatedChars
+      })
+    }
+
     await ctx.session.hook("prompt", async (input) => {
       const sessionID = input.sessionID
       // Retry journaled Hindsight writes on every turn; a failed write is never dropped.
@@ -40,25 +73,7 @@ export default Plugin.define({
       }
 
       if (!config.contextGuard) return
-      const reading = await measureContext(sessionID, ctx.session, config)
-      const notice = thresholdMessage(reading, config)
-      if (!notice || reading.threshold === "ok") return
-      const anchor = reading.anchorAt ?? `${reading.tokens ?? 0}`
-      const shouldNudge = await store.update(sessionID, (state) => {
-        if (state.context.nudgedAnchor === anchor) return false
-        state.context.nudgedAnchor = anchor
-        state.context.anchorTokens = reading.tokens
-        state.context.anchorAt = reading.anchorAt
-        state.context.estimatedChars = reading.estimatedChars
-        return true
-      })
-      if (!shouldNudge) return
-      await ctx.session.synthetic({
-        sessionID,
-        text: notice,
-        description: "Orchestration context budget",
-        resume: false,
-      }).catch(() => undefined)
+      await nudge(sessionID, await measureContext(sessionID, ctx.session, config))
     })
 
     await ctx.session.hook("context", async (input) => {
@@ -78,12 +93,15 @@ export default Plugin.define({
     })
 
     await ctx.tool.hook("execute.before", async (input) => {
-      if (!config.contextGuard || !config.hardGate) return
+      if (!config.contextGuard) return
       if (toolAllowedAtHardLimit(input.tool, config)) return
       const reading = await measureContext(input.sessionID, ctx.session, config)
-      if (reading.threshold !== "hard") return
-      const notice = thresholdMessage(reading, config)
-      if (notice) throw new Error(notice)
+      if (reading.threshold === "hard" && config.hardGate) {
+        const notice = thresholdMessage(reading, config)
+        if (notice) throw new Error(notice)
+      }
+      // Blocking stays opt-in, but the threshold reminder is useful during a long tool run too.
+      await nudge(input.sessionID, reading)
     })
   },
 })
