@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rozsazoltan/dev/plugins/opencode-session-retention/config.schema.json",
+  "title": "opencode-session-retention options",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": { "type": "boolean", "default": true },
+    "archiveAfter": {
+      "description": "Inactivity window before a session is archived. Duration string with ms/s/m/h/d/w, or milliseconds.",
+      "oneOf": [{ "type": "string", "pattern": "^[0-9]+\\s*(ms|s|m|h|d|w)$" }, { "type": "integer", "minimum": 60000 }],
+      "default": "3d"
+    },
+    "checkInterval": {
+      "description": "Time between retention cycles; at least one minute, at most seven days.",
+      "oneOf": [{ "type": "string", "pattern": "^[0-9]+\\s*(ms|s|m|h|d|w)$" }, { "type": "integer", "minimum": 60000 }],
+      "default": "24h"
+    },
+    "runOnStartup": { "type": "boolean", "default": true },
+    "startupDelayMs": { "type": "integer", "minimum": 0, "maximum": 600000, "default": 10000 },
+    "allProjects": { "type": "boolean", "default": true },
+    "includeSubagents": { "type": "boolean", "default": true },
+    "protectedSessionIds": { "type": "array", "items": { "type": "string" }, "default": [] },
+    "excludedProjectIds": { "type": "array", "items": { "type": "string" }, "default": [] },
+    "dryRun": { "type": "boolean", "default": false },
+    "debug": { "type": "boolean", "default": false }
+  }
+}

@@ -52,6 +52,7 @@ To get the Desktop CLI in PowerShell, dot-source [`scripts/opencode-desktop.ps1`
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
 - [`@rozsazoltan/opencode-codegraph`](plugins/opencode-codegraph/README.md)
+- [`@rozsazoltan/opencode-session-retention`](plugins/opencode-session-retention/README.md)
 - [`@rozsazoltan/opencode-orchestration-core`](plugins/orchestration-core/README.md)
 - [`@rozsazoltan/opencode-hindsight-memory-auditor`](plugins/hindsight-memory-auditor/README.md)
 - [`@rozsazoltan/opencode-plugin-doctor`](plugins/plugin-doctor/README.md)
