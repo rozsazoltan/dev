@@ -1,0 +1,35 @@
+{
+  "name": "@rozsazoltan/opencode-session-retention",
+  "version": "0.1.0",
+  "description": "OpenCode V2 plugin that archives inactive sessions with a configurable, reversible retention policy.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "config.schema.json"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "session",
+    "retention",
+    "archive"
+  ]
+}
