@@ -33,6 +33,11 @@ export class MemoryManager {
     this.#config = config
   }
 
+  /** Bound to one tool call's abort signal, so a cancelled call stops its HTTP request. */
+  withSignal(signal?: AbortSignal): MemoryManager {
+    return new MemoryManager(this.#client.withSignal(signal), this.#config)
+  }
+
   /**
    * Durable project knowledge. Retaining requires evidence or an explicit user decision, and a
    * changed fact must name its stable ID so the previous version stays in the record's history.

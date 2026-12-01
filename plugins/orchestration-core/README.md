@@ -27,7 +27,9 @@ validation, synchronization and the enforcement points the runtime actually supp
 2. The bank and server resolve exactly like the Hindsight integration:
    `bank` option → `HINDSIGHT_BANK_ID` → `bankIdTemplate` in `~/.hindsight/coding-agent.json`
    (`{gitProject}` expands to the project directory name). `apiUrl` falls back to the integration.
-   An unknown template placeholder or a missing bank stops resolution instead of guessing.
+   An unknown template placeholder or a missing bank never falls back to a guess: the Hindsight
+   features stay off, `orchestration_status` shows the reason, and the context guard, plan status and
+   delegation ledger keep working.
 
 3. Load the plugin once (`/reload` reloads config and plugins). A model, agent or grant change needs a
    new host generation.
@@ -143,7 +145,7 @@ scopes, not a sandbox.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `bank` | integration template | Target bank; never guessed |
+| `bank` | integration template | Target bank; never guessed. Unresolved disables the Hindsight features instead of failing setup |
 | `apiUrl` | integration / `http://127.0.0.1:8890` | Hindsight server |
 | `token` | `HINDSIGHT_API_TOKEN` | Bearer token; http only on loopback |
 | `requestTimeoutMs` | `15000` | Per-request timeout for submits and reads; extraction runs in a background operation and is polled |
@@ -157,7 +159,7 @@ scopes, not a sandbox.
 | `delegation` | `true` | Record delegation lanes |
 | `softLimit` / `compressLimit` / `hardLimit` | `100000` / `150000` / `200000` | Active-context thresholds |
 | `compressionTool` | `compress` | Tool kept available at the hard limit |
-| `maxPromptChars` | `16000` | Reserved for prompt truncation policy |
+| `maxPromptChars` | `16000` | Prompt text above this is cut after redaction and marked as truncated |
 | `policyInjection` | `true` | Inject the Orchestrator policy when OMO-Slim is installed |
 | `policyText` | bundled | Overrides the injected policy text |
 | `tempTtlHours` | `24` | Default temporary TTL, maximum 48 |
@@ -169,7 +171,7 @@ scopes, not a sandbox.
 | --- | --- | --- |
 | Prompt capture before execution | Supported | `session.hook("prompt")` |
 | Distinguish synthetic/subagent prompts | Partial | Known markers filtered; origin is not fully documented |
-| Durable outbox and retry | Supported | Local storage journal; an entry retires only when its async retain operation completes |
+| Durable outbox and retry | Supported | Local storage journal; an entry retires only when its async retain operation completes, and the journal is capped at 100 entries with the drop count reported |
 | Registry isolation from external recall | Partial | This plugin filters its own recall; the external Hindsight plugin can still recall registry text |
 | Project memory replace with history | Supported | Same document ID, `update_mode: replace` |
 | Temporary retention | Implemented, disabled | Needs a real scheduler and proven isolation |

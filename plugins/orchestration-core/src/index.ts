@@ -19,9 +19,11 @@ export default Plugin.define({
   async setup(ctx) {
     const projectDir = ctx.location.project?.canonical || ctx.location.directory
     const config = resolveConfig(ctx.options, process.env, projectDir)
+    // A missing bank disables the Hindsight features only; the context guard and the ledgers stay live.
+    if (!config.bank) console.warn(`orchestration-core: ${config.bankError ?? "no Hindsight bank resolved"}; Hindsight features are off.`)
     const client = new HindsightClient(config)
     const store = new StateStore(ctx.storage)
-    const registry = new Registry(client, store, projectDir)
+    const registry = new Registry(client, store, projectDir, config.maxPromptChars)
     const memory = new MemoryManager(client, config)
 
     /** One reminder per measured anchor, at least one cooldown apart; a failed delivery retries later. */
@@ -59,12 +61,14 @@ export default Plugin.define({
     await ctx.session.hook("prompt", async (input) => {
       const sessionID = input.sessionID
       // Retry journaled Hindsight writes on every turn; a failed write is never dropped.
-      await store.update(sessionID, async (state) => {
-        await flushOutbox(client, state)
-      }).catch(() => undefined)
+      if (config.bank) {
+        await store.update(sessionID, async (state) => {
+          await flushOutbox(client, state)
+        }).catch(() => undefined)
+      }
 
       const promptText = input.prompt?.text ?? ""
-      if (config.promptRegistry && promptText.trim()) {
+      if (config.bank && config.promptRegistry && promptText.trim()) {
         const metadata = (input.metadata ?? undefined) as Record<string, unknown> | undefined
         if (!isSyntheticPrompt(promptText, metadata)) {
           // Capture is best effort on this turn; the journal or Hindsight write reports its own state.

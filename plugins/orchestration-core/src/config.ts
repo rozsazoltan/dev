@@ -7,7 +7,10 @@ const DEFAULT_INTEGRATION = join(homedir(), ".hindsight", "coding-agent.json")
 
 export interface OrchestrationConfig {
   apiUrl: string
+  /** Empty when no bank could be resolved; `bankError` explains why. */
   bank: string
+  /** Set when bank resolution failed: the plugin stays loaded with Hindsight features off. */
+  bankError?: string
   token?: string
   projectDir: string
   requestTimeoutMs: number
@@ -76,7 +79,7 @@ export function resolveConfig(
   if (token && url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]", "::1"].includes(url.hostname)) {
     throw new Error("A bearer token requires https unless apiUrl points at a loopback host")
   }
-  const bank = resolveBank(options.bank, env.HINDSIGHT_BANK_ID, integration?.bankIdTemplate, basename(projectDir))
+  const resolved = resolveBank(options.bank, env.HINDSIGHT_BANK_ID, integration?.bankIdTemplate, basename(projectDir))
   const softLimit = positive(options.softLimit, 100_000, 2_000_000)
   const compressLimit = positive(options.compressLimit, 150_000, 2_000_000)
   const hardLimit = positive(options.hardLimit, 200_000, 4_000_000)
@@ -85,7 +88,8 @@ export function resolveConfig(
   }
   return {
     apiUrl: apiUrl.replace(/\/+$/, ""),
-    bank,
+    bank: resolved.bank,
+    ...(resolved.error ? { bankError: resolved.error } : {}),
     token: token || undefined,
     projectDir,
     requestTimeoutMs: positive(options.requestTimeoutMs, 15_000, 120_000),
@@ -110,15 +114,29 @@ export function resolveConfig(
   }
 }
 
-function resolveBank(explicit: unknown, fromEnv: string | undefined, template: string | undefined, projectName: string): string {
+/**
+ * A missing or unusable bank disables the Hindsight features instead of failing plugin setup: the
+ * context guard, plan status and delegation ledger do not need a bank and keep working.
+ */
+function resolveBank(
+  explicit: unknown,
+  fromEnv: string | undefined,
+  template: string | undefined,
+  projectName: string,
+): { bank: string; error?: string } {
   const direct = typeof explicit === "string" ? explicit.trim() : (fromEnv ?? "").trim()
-  if (direct) return direct
+  if (direct) return { bank: direct }
   if (!template) {
-    throw new Error(
-      "No Hindsight bank: set the plugin option `bank`, HINDSIGHT_BANK_ID, or a bankIdTemplate in ~/.hindsight/coding-agent.json",
-    )
+    return {
+      bank: "",
+      error: "No Hindsight bank: set the plugin option `bank`, HINDSIGHT_BANK_ID, or a bankIdTemplate in ~/.hindsight/coding-agent.json",
+    }
   }
-  return expandBankTemplate(template, projectName)
+  try {
+    return { bank: expandBankTemplate(template, projectName) }
+  } catch (error) {
+    return { bank: "", error: error instanceof Error ? error.message : "Unsupported bankIdTemplate" }
+  }
 }
 
 function positive(value: unknown, fallback: number, maximum: number): number {

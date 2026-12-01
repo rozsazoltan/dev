@@ -4,7 +4,7 @@ import type { HindsightClient } from "./hindsight.ts"
 import { isOrchestrationDocument, MemoryManager } from "./memory.ts"
 import { readPlanStatus } from "./planning.ts"
 import { Registry } from "./registry.ts"
-import { flushOutbox, type StateStore } from "./state.ts"
+import { flushOutbox, type SessionState, type StateStore } from "./state.ts"
 import type { DelegationRecord, RequestStatus } from "./types.ts"
 import { REQUEST_STATUSES } from "./types.ts"
 
@@ -70,6 +70,33 @@ export function createTools(
     return context.sessionID
   }
 
+  /** Per-call clients, so a cancelled tool call aborts its own Hindsight request. */
+  function scoped(context?: ToolContext) {
+    const signal = context?.signal
+    if (!signal) return { client, registry, memory }
+    return { client: client.withSignal(signal), registry: registry.withSignal(signal), memory: memory.withSignal(signal) }
+  }
+
+  /** Hindsight tools are unavailable when no bank could be resolved; the rest keep working. */
+  function requireBank(): void {
+    if (!config.bank) throw new Error(config.bankError ?? "No Hindsight bank is configured.")
+  }
+
+  function describeJournal(state: SessionState): string {
+    const submitted = state.outbox.filter((entry) => entry.operationID).length
+    const unsent = state.outbox.length - submitted
+    const lastError = state.outbox.find((entry) => entry.lastError)?.lastError
+    return [
+      `${state.outbox.length} queued retain(s)`,
+      `${submitted} submitted and extracting`,
+      `${unsent} not submitted`,
+      state.outboxDropped ? `${state.outboxDropped} dropped by the local cap` : undefined,
+      lastError ? `last error: ${lastError}` : undefined,
+    ]
+      .filter(Boolean)
+      .join(", ")
+  }
+
   return [
     {
       name: "orchestration_status",
@@ -83,12 +110,12 @@ export function createTools(
         const reading = id ? await measureContext(id, session, config) : undefined
         return {
           content: [
-            `bank: ${client.bank}`,
+            `bank: ${config.bank || "unresolved"}${config.bankError ? ` — ${config.bankError}` : ""}`,
             `server: ${new URL(config.apiUrl).host}`,
             `project: ${config.projectDir}`,
             `features: ${features(config).join(", ")}`,
             `thresholds: soft ${config.softLimit}, compress ${config.compressLimit}, hard ${config.hardLimit} (tool \`${config.compressionTool}\`)`,
-            `journal: ${state ? `${state.outbox.length} pending write(s)${state.outbox[0] ? `, last error: ${state.outbox[0].lastError ?? "none"}` : ""}` : "no session"}`,
+            `journal: ${state ? describeJournal(state) : "no session"}`,
             `plan: ${plan.detail}`,
             reading ? `context: ${reading.tokens ?? "unknown"} tokens (${reading.source}), threshold ${reading.threshold}` : "context: no session",
           ].join("\n"),
@@ -100,18 +127,20 @@ export function createTools(
       options: { codemode: false },
       description: "List or read the user-prompt registry records captured before execution.",
       input: object({ action: { type: "string", enum: ["list", "get"] }, id: string("Registry document id"), status: { type: "string", enum: [...REQUEST_STATUSES] }, limit: number("Maximum records"), offset: number("Pagination offset") }, ["action"]),
-      async execute(input: unknown) {
+      async execute(input: unknown, context?: ToolContext) {
+        requireBank()
+        const io = scoped(context)
         const action = text(input, "action", true)
         if (action === "get") {
           const id = text(input, "id", true)
-          const record = await registry.get(id)
+          const record = await io.registry.get(id)
           return { content: JSON.stringify(record, null, 2) }
         }
         const status = text(input, "status") as RequestStatus | undefined
-        const page = await registry.list({ status, limit: numeric(input, "limit", 20, 100), offset: numeric(input, "offset", 0, 10_000) })
+        const page = await io.registry.list({ status, limit: numeric(input, "limit", 20, 100), offset: numeric(input, "offset", 0, 10_000) })
         return {
           content: [
-            `${page.records.length} record(s)${page.unreadable ? `, ${page.unreadable} unreadable` : ""}`,
+            `${page.records.length} record(s)${page.total === undefined ? "" : ` of ${page.total} stored`}${page.unreadable ? `, ${page.unreadable} unreadable` : ""}`,
             ...page.records.map((record) => `- ${record.id} [${record.status}] ${record.prompt.slice(0, 120).replace(/\s+/g, " ")}`),
           ].join("\n"),
         }
@@ -136,7 +165,8 @@ export function createTools(
         },
       }, ["id", "note"]),
       async execute(input: unknown, context?: ToolContext) {
-        const record = await registry.transition(sessionID(context), text(input, "id", true), {
+        requireBank()
+        const record = await scoped(context).registry.transition(sessionID(context), text(input, "id", true), {
           status: text(input, "status") as RequestStatus | undefined,
           note: text(input, "note", true),
           evidence: list(input, "evidence"),
@@ -172,10 +202,12 @@ export function createTools(
         verified: bool("Temporary finding already verified"),
       }, ["action"]),
       async execute(input: unknown, context?: ToolContext) {
+        requireBank()
+        const io = scoped(context)
         const action = text(input, "action", true)
         const id = text(input, "id")
         if (action === "recall") {
-          const result = await memory.recall({ query: text(input, "query", true), limit: numeric(input, "limit", 10, 50) })
+          const result = await io.memory.recall({ query: text(input, "query", true), limit: numeric(input, "limit", 10, 50) })
           return {
             content: [
               `${result.hits.length} hit(s)${result.filtered ? `; ${result.filtered} orchestration document(s) filtered out` : ""}`,
@@ -184,7 +216,7 @@ export function createTools(
           }
         }
         if (action === "retain_project") {
-          const result = await memory.retainProject({
+          const result = await io.memory.retainProject({
             text: text(input, "textValue", true),
             id,
             evidence: list(input, "evidence"),
@@ -193,10 +225,12 @@ export function createTools(
             replace: (input as { replace?: boolean }).replace === true,
           })
           await journal(context).catch(() => undefined)
-          return { content: `${result.replaced ? "Updated" : "Created"} ${result.id}.` }
+          return {
+            content: `${result.replaced ? "Updated" : "Created"} ${result.id}; extraction runs in the background, so recall may lag until the operation completes.`,
+          }
         }
         if (action === "retain_temporary") {
-          const result = await memory.retainTemporary({
+          const result = await io.memory.retainTemporary({
             text: text(input, "textValue", true),
             id,
             evidence: list(input, "evidence"),
@@ -207,10 +241,10 @@ export function createTools(
           return { content: `Temporary ${result.id} expires at ${result.expiresAt}.` }
         }
         if (action === "promote") {
-          const result = await memory.promote({ id: id ?? "" })
+          const result = await io.memory.promote({ id: id ?? "" })
           return { content: `Promoted to ${result.projectID}; source deleted: ${result.deletedSource}.` }
         }
-        const found = await memory.get(id ?? "")
+        const found = await io.memory.get(id ?? "")
         return { content: JSON.stringify(found.envelope, null, 2) }
       },
     },
@@ -220,6 +254,8 @@ export function createTools(
       description: "Report or delete expired temporary memories. Dry run by default; deletion requires temporaryCleanup.",
       input: object({ dryRun: bool("Report only; defaults to true"), limit: number("Maximum documents scanned") }),
       async execute(input: unknown) {
+        requireBank()
+        requireBank()
         const result = await memory.purgeTemporary({ dryRun: (input as { dryRun?: boolean }).dryRun !== false, limit: numeric(input, "limit", 200, 500) })
         return {
           content: [
@@ -303,7 +339,7 @@ export function createTools(
         }
         const at = new Date().toISOString()
         const record: DelegationRecord = {
-          id: `delegation-${Date.now().toString(36)}`,
+          id: `delegation-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           sessionID: session,
           agent: text(input, "agent", true),
           description: text(input, "description", true),
@@ -328,8 +364,9 @@ export function createTools(
   function journal(context?: ToolContext): Promise<void> {
     const id = context?.sessionID
     if (!id) return Promise.resolve()
+    const scopedClient = scoped(context).client
     return store.update(id, async (state) => {
-      await flushOutbox(client, state)
+      await flushOutbox(scopedClient, state)
     })
   }
 }
