@@ -23,7 +23,8 @@ export function runCommand(command: string[], options: RunOptions): Promise<Comm
   if (!file) return Promise.reject(new Error("Empty CodeGraph command"))
 
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], env: process.env })
+    // windowsHide: a console window per init would flash on every worktree; no shell means no .cmd shim.
+    const child = spawn(file, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], env: process.env, windowsHide: true })
     let output = ""
     let timedOut = false
     let settled = false
