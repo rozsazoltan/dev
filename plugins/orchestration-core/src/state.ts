@@ -58,19 +58,46 @@ export class StateStore {
   }
 }
 
-/** Retries journaled Hindsight writes. A failed attempt never drops the record. */
+/**
+ * Retries journaled Hindsight writes and tracks accepted operations. An entry leaves the journal only
+ * after its operation completes; a failed attempt never drops the record.
+ */
 export async function flushOutbox(client: HindsightClient, state: SessionState): Promise<void> {
   if (state.outbox.length === 0) return
   const remaining: OutboxEntry[] = []
   for (const entry of state.outbox) {
+    if (entry.submittedAt && entry.operationID) {
+      try {
+        const status = await client.operationStatus(entry.operationID)
+        if (status === "completed") continue
+        if (status === "pending" || status === "processing") {
+          remaining.push(entry)
+          continue
+        }
+        // Failed, cancelled or gone: queue the record again under a fresh operation id.
+        entry.attempts += 1
+        entry.lastError = `operation ${status}`
+        entry.submittedAt = undefined
+        entry.operationID = undefined
+      } catch (error) {
+        entry.lastError = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"
+        remaining.push(entry)
+        continue
+      }
+    }
     try {
-      await client.retainDocument({
+      const { operationID } = await client.retainDocument({
         documentID: entry.documentID,
         text: entry.text,
         tags: entry.tags,
         metadata: entry.metadata,
         replace: true,
+        operationID: entry.operationID,
       })
+      entry.operationID = operationID ?? entry.operationID
+      entry.submittedAt = operationID ? new Date().toISOString() : undefined
+      entry.lastError = undefined
+      remaining.push(entry)
     } catch (error) {
       entry.attempts += 1
       entry.lastError = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"

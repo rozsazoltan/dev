@@ -3,6 +3,8 @@ import type { DocumentDetail, DocumentSummary, RecallHit } from "./types.ts"
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
+export type OperationStatus = "pending" | "processing" | "completed" | "failed" | "cancelled" | "not_found"
+
 interface ListDocuments {
   items?: DocumentSummary[]
   total?: number
@@ -57,6 +59,10 @@ export class HindsightClient {
   /**
    * Creates or replaces one document. `replace` keeps exactly one current record under the stable ID;
    * Hindsight re-derives memory units from the new text.
+   *
+   * The submission is asynchronous on purpose: fact extraction can outlive this request by minutes,
+   * and a client-side abort cancels the whole extraction (HTTP 499 on the LLM, nothing retained). The
+   * document is durably queued before this resolves; poll `operationStatus` for completion.
    */
   async retainDocument(input: {
     documentID: string
@@ -65,19 +71,52 @@ export class HindsightClient {
     metadata: Record<string, string>
     replace: boolean
     context?: string
-  }): Promise<void> {
-    await this.#send("POST", "/memories", {
-      items: [
-        {
-          content: input.text,
-          document_id: input.documentID,
-          tags: input.tags,
-          metadata: input.metadata,
-          context: input.context,
-          update_mode: input.replace ? "replace" : "append",
-        },
-      ],
-    })
+    operationID?: string
+  }): Promise<{ operationID?: string }> {
+    const response = await this.#request<{ operation_id?: string | null; operation_ids?: Array<string | null> | null }>(
+      "POST",
+      "/memories",
+      {
+        items: [
+          {
+            content: input.text,
+            document_id: input.documentID,
+            tags: input.tags,
+            metadata: input.metadata,
+            context: input.context,
+            update_mode: input.replace ? "replace" : "append",
+          },
+        ],
+        async: true,
+        ...(input.operationID ? { operation_id: input.operationID } : {}),
+      },
+    )
+    return { operationID: response.operation_id ?? response.operation_ids?.[0] ?? undefined }
+  }
+
+  /**
+   * Waits for an accepted retain to finish. Only callers that must read the document back (promotion,
+   * confirmation) wait here; prompt capture never does, so extraction never blocks a turn.
+   */
+  async waitForOperation(operationID: string, timeoutMs = 60_000, intervalMs = 500): Promise<void> {
+    const deadline = Date.now() + timeoutMs
+    for (;;) {
+      const status = await this.operationStatus(operationID)
+      if (status === "completed") return
+      if (status === "failed" || status === "cancelled" || status === "not_found") {
+        throw new Error(`Hindsight retain operation ${operationID} ended as ${status}`)
+      }
+      if (Date.now() >= deadline) throw new Error(`Hindsight retain operation ${operationID} is still ${status}`)
+      await new Promise((resolve) => setTimeout(resolve, intervalMs))
+    }
+  }
+
+  async operationStatus(operationID: string): Promise<OperationStatus> {
+    const response = await this.#request<{ status?: string }>("GET", `/operations/${encodeURIComponent(operationID)}`)
+    const status = response.status
+    return status === "pending" || status === "processing" || status === "completed" || status === "failed" || status === "cancelled"
+      ? status
+      : "not_found"
   }
 
   async deleteDocument(documentID: string): Promise<void> {

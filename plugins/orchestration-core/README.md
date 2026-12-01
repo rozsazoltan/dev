@@ -146,7 +146,7 @@ scopes, not a sandbox.
 | `bank` | integration template | Target bank; never guessed |
 | `apiUrl` | integration / `http://127.0.0.1:8890` | Hindsight server |
 | `token` | `HINDSIGHT_API_TOKEN` | Bearer token; http only on loopback |
-| `requestTimeoutMs` | `15000` | Per-request timeout, including body reads |
+| `requestTimeoutMs` | `15000` | Per-request timeout, including body reads. Retain submits are asynchronous, so extraction time is not covered |
 | `promptRegistry` | `true` | Capture user prompts |
 | `projectMemory` | `true` | Enable project memory tools |
 | `temporaryMemory` | `false` | Enable temporary documents |
@@ -187,8 +187,9 @@ scopes, not a sandbox.
   known synthetic markers and exposes the risk instead of claiming perfect exclusion.
 - Tags alone do not prove recall isolation. The official Hindsight plugin's automatic recall can
   still surface registry or temporary text; keep temporary memory disabled until that is resolved.
-- Registry writes trigger Hindsight extraction. Status transitions re-retain the document and may
-  create new derived observations; the record itself stays authoritative.
+- Registry writes enqueue asynchronous Hindsight extraction and poll the returned operation; the local
+  journal entry is kept until it completes. Status transitions re-retain the document and may create new
+  derived observations; the record itself stays authoritative.
 - OMO-Slim detection is a heuristic over installed configuration; a renamed plugin entry is not detected.
 - Context measurement depends on assistant token usage; before the first response, or without
   usage, no threshold is enforced.

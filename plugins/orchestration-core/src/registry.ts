@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import type { HindsightClient } from "./hindsight.ts"
 import type { StateStore, SessionState } from "./state.ts"
 import type { Requirement, RequestRecord, RequestStatus, StatusEvent } from "./types.ts"
@@ -120,6 +121,8 @@ export class Registry {
   readonly #state: StateStore
   readonly #project: string
   readonly #locks = new Map<string, Promise<unknown>>()
+  /** Last written copy per request, so reads see the record before the queued retain finishes. */
+  readonly #recent = new Map<string, RequestRecord>()
 
   constructor(client: HindsightClient, state: StateStore, project: string) {
     this.#client = client
@@ -170,7 +173,11 @@ export class Registry {
 
   async get(id: string): Promise<RequestRecord> {
     const document = await this.#client.getDocument(id)
-    return parseRecord(id, document?.original_text)
+    const stored = document ? parseRecord(id, document.original_text) : undefined
+    const recent = this.#recent.get(id)
+    // While the queued retain runs, the local copy is the newest one.
+    if (stored && recent) return recent.updatedAt >= stored.updatedAt ? recent : stored
+    return stored ?? recent ?? parseRecord(id, undefined)
   }
 
   /**
@@ -184,17 +191,23 @@ export class Registry {
 
   async list(input: { status?: RequestStatus; limit?: number; offset?: number } = {}): Promise<{ records: RequestRecord[]; unreadable: number }> {
     const page = await this.#client.listDocuments({ tags: [REGISTRY_TAG], limit: input.limit ?? 50, offset: input.offset ?? 0 })
-    const records: RequestRecord[] = []
+    const byID = new Map<string, RequestRecord>()
     let unreadable = 0
     for (const summary of page.items ?? []) {
       try {
         const document = summary.id ? await this.#client.getDocument(summary.id) : undefined
         const record = parseRecord(summary.id, document?.original_text)
-        if (!input.status || record.status === input.status) records.push(record)
+        byID.set(record.id, record)
       } catch {
         unreadable += 1
       }
     }
+    // Records whose retain is still queued are not listed by Hindsight yet; the newest local copy wins.
+    for (const record of this.#recent.values()) {
+      const stored = byID.get(record.id)
+      if (!stored || record.updatedAt >= stored.updatedAt) byID.set(record.id, record)
+    }
+    const records = [...byID.values()].filter((record) => !input.status || record.status === input.status)
     records.sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     return { records, unreadable }
   }
@@ -268,17 +281,32 @@ export class Registry {
   }
 
   /**
-   * Writes the authoritative document. The journal entry is written before the network call and
-   * removed only after Hindsight accepts the record, so an interrupted call stays retryable:
-   * `capture` already marked the message as captured and will not attempt it again.
+   * Writes the authoritative document. The journal entry is written before the network call and kept
+   * until the asynchronous Hindsight operation completes, so a transition in the same turn reads the
+   * journal copy and a failed or pending write stays retryable: `capture` already marked the message
+   * as captured and will not attempt it again.
    */
   async #persist(sessionID: string, record: RequestRecord): Promise<void> {
+    this.#recent.delete(record.id)
+    this.#recent.set(record.id, record)
+    if (this.#recent.size > 200) {
+      const oldest = this.#recent.keys().next().value
+      if (oldest) this.#recent.delete(oldest)
+    }
     const text = JSON.stringify(record, null, 2)
     const tags = tagsFor(record)
     const metadata = metadataFor(record)
+    let operationID: string = randomUUID()
     await this.#state.update(sessionID, (state) => {
       const existing = state.outbox.find((entry) => entry.documentID === record.id)
       if (existing) {
+        // New content needs a new operation: replaying the previous id would return the old payload.
+        // The server supersedes the older pending retain of the same document.
+        if (existing.text !== text || !existing.operationID) {
+          existing.operationID = randomUUID()
+          existing.submittedAt = undefined
+        }
+        operationID = existing.operationID
         existing.text = text
         existing.tags = tags
         existing.metadata = metadata
@@ -292,12 +320,15 @@ export class Registry {
           metadata,
           attempts: 0,
           createdAt: new Date().toISOString(),
+          operationID,
         })
       }
       state.lastRequestID = record.id
     })
+    let accepted: string | undefined
     try {
-      await this.#client.retainDocument({ documentID: record.id, text, tags, metadata, replace: true })
+      const response = await this.#client.retainDocument({ documentID: record.id, text, tags, metadata, replace: true, operationID })
+      accepted = response.operationID
     } catch (error) {
       const message = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"
       await this.#state.update(sessionID, (state) => {
@@ -310,7 +341,13 @@ export class Registry {
       return
     }
     await this.#state.update(sessionID, (state) => {
-      state.outbox = state.outbox.filter((entry) => entry.documentID !== record.id)
+      const entry = state.outbox.find((item) => item.documentID === record.id)
+      if (entry) {
+        // Without a server-assigned id the queue is retried; the replace write is idempotent.
+        entry.operationID = accepted
+        entry.submittedAt = accepted ? new Date().toISOString() : undefined
+        entry.lastError = undefined
+      }
     })
   }
 }

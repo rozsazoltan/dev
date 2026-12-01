@@ -96,6 +96,10 @@ export interface OutboxEntry {
   attempts: number
   lastError?: string
   createdAt: string
+  /** Client-supplied id replayed on retry, so a repeated submit cannot enqueue a duplicate. */
+  operationID?: string
+  /** Set once Hindsight accepted the submission; the entry stays until the operation completes. */
+  submittedAt?: string
 }
 
 export interface ContextReading {
