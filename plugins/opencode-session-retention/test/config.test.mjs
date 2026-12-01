@@ -7,7 +7,7 @@ test("defaults keep every project, protect subagents and archive after three day
   assert.deepEqual(errors, [])
   assert.equal(config.enabled, true)
   assert.equal(config.archiveAfterMs, 259_200_000)
-  assert.equal(config.checkIntervalMs, 3_600_000)
+  assert.equal(config.checkIntervalMs, 86_400_000)
   assert.equal(config.runOnStartup, true)
   assert.equal(config.startupDelayMs, 10_000)
   assert.equal(config.allProjects, true)

@@ -14,7 +14,7 @@ Wire it into `opencode.json`:
       "options": {
         "enabled": true,
         "archiveAfter": "3d",
-        "checkInterval": "1h",
+        "checkInterval": "24h",
         "runOnStartup": true,
         "startupDelayMs": 10000,
         "allProjects": true,
@@ -37,7 +37,7 @@ Start with `dryRun: true`: the first cycle reports what it would archive and cha
 | --- | --- | --- |
 | `enabled` | `true` | Master switch |
 | `archiveAfter` | `"3d"` | Inactivity window; `ms`, `s`, `m`, `h`, `d`, `w` suffixes, or a number of milliseconds |
-| `checkInterval` | `"1h"` | Time between cycles; at least `1m`, at most `7d` |
+| `checkInterval` | `"24h"` | Time between cycles; at least `1m`, at most `7d`. One startup cycle plus one per day covers a host that runs for days |
 | `runOnStartup` | `true` | Run one cycle after the plugin loads |
 | `startupDelayMs` | `10000` | Delay before that first cycle, `0`–`600000` |
 | `allProjects` | `true` | `false` limits cycles to the project that loaded the plugin |

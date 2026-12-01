@@ -25,7 +25,7 @@ const MAX_STARTUP_DELAY = 600_000
 const DEFAULTS = {
   enabled: true,
   archiveAfter: "3d",
-  checkInterval: "1h",
+  checkInterval: "24h",
   runOnStartup: true,
   startupDelayMs: 10_000,
   allProjects: true,
