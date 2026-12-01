@@ -1,4 +1,4 @@
-import type { DelegationRecord, OutboxEntry } from "./types.ts"
+import type { DelegationRecord, OperationState, OutboxEntry } from "./types.ts"
 import type { HindsightClient } from "./hindsight.ts"
 
 export interface StorageLike {
@@ -58,19 +58,48 @@ export class StateStore {
   }
 }
 
-/** Retries journaled Hindsight writes. A failed attempt never drops the record. */
+/**
+ * Retries journaled Hindsight writes. A failed attempt never drops the record, and an entry retires
+ * only once its async retain operation completes: submission is not the same as extraction.
+ */
 export async function flushOutbox(client: HindsightClient, state: SessionState): Promise<void> {
   if (state.outbox.length === 0) return
   const remaining: OutboxEntry[] = []
   for (const entry of state.outbox) {
+    if (entry.operationID) {
+      let status: OperationState
+      try {
+        status = await client.operationStatus(entry.operationID)
+      } catch {
+        // The status could not be read; resubmitting now could duplicate the write, so wait a turn.
+        remaining.push(entry)
+        continue
+      }
+      if (status === "completed") continue
+      if (status === "pending" || status === "processing") {
+        remaining.push(entry)
+        continue
+      }
+      // The accepted operation died before extracting the current text: resubmit under a fresh id.
+      entry.attempts += 1
+      entry.lastError = `retain operation ${status}`
+      entry.operationID = undefined
+      entry.submittedAt = undefined
+    }
     try {
-      await client.retainDocument({
+      const accepted = await client.retainDocument({
         documentID: entry.documentID,
         text: entry.text,
         tags: entry.tags,
         metadata: entry.metadata,
         replace: true,
+        ...(entry.operationID ? { operationID: entry.operationID } : {}),
       })
+      if (accepted.operationID) {
+        entry.operationID = accepted.operationID
+        entry.submittedAt = new Date().toISOString()
+      }
+      remaining.push(entry)
     } catch (error) {
       entry.attempts += 1
       entry.lastError = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown error"

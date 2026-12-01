@@ -1,5 +1,8 @@
 import type { OrchestrationConfig } from "./config.ts"
-import type { DocumentDetail, DocumentSummary, RecallHit } from "./types.ts"
+import type { DocumentDetail, DocumentSummary, OperationState, RecallHit } from "./types.ts"
+
+const OPERATION_DONE: ReadonlySet<OperationState> = new Set(["completed", "failed", "cancelled", "not_found"])
+const OPERATION_STATES: ReadonlySet<string> = new Set(["pending", "processing", "completed", "failed", "cancelled", "not_found"])
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -57,6 +60,10 @@ export class HindsightClient {
   /**
    * Creates or replaces one document. `replace` keeps exactly one current record under the stable ID;
    * Hindsight re-derives memory units from the new text.
+   *
+   * The write is submitted asynchronously: extraction runs in a background operation, so a slow model
+   * call can no longer hit the request timeout and cancel itself. `operationID` makes the submission
+   * idempotent — resubmitting the same id returns the original operation instead of enqueuing another.
    */
   async retainDocument(input: {
     documentID: string
@@ -65,8 +72,9 @@ export class HindsightClient {
     metadata: Record<string, string>
     replace: boolean
     context?: string
-  }): Promise<void> {
-    await this.#send("POST", "/memories", {
+    operationID?: string
+  }): Promise<{ operationID?: string }> {
+    const accepted = await this.#request<{ operation_id?: string | null; operation_ids?: string[] | null }>("POST", "/memories", {
       items: [
         {
           content: input.text,
@@ -77,7 +85,33 @@ export class HindsightClient {
           update_mode: input.replace ? "replace" : "append",
         },
       ],
+      async: true,
+      ...(input.operationID ? { operation_id: input.operationID } : {}),
     })
+    const operationID = accepted.operation_id ?? accepted.operation_ids?.[0] ?? undefined
+    return operationID ? { operationID } : {}
+  }
+
+  /** One status read of an accepted retain operation; a vanished operation reports `not_found`. */
+  async operationStatus(operationID: string): Promise<OperationState> {
+    try {
+      const response = await this.#request<{ status?: string }>("GET", `/operations/${encodeURIComponent(operationID)}`)
+      return OPERATION_STATES.has(response.status ?? "") ? (response.status as OperationState) : "pending"
+    } catch (error) {
+      if (error instanceof HindsightHttpError && error.status === 404) return "not_found"
+      throw error
+    }
+  }
+
+  /** Polls an operation until it settles or the deadline passes; the last observed state is returned. */
+  async waitForOperation(operationID: string, timeoutMs = this.#config.requestTimeoutMs * 4): Promise<OperationState> {
+    const deadline = Date.now() + timeoutMs
+    let state = await this.operationStatus(operationID)
+    while (!OPERATION_DONE.has(state) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      state = await this.operationStatus(operationID)
+    }
+    return state
   }
 
   async deleteDocument(documentID: string): Promise<void> {
