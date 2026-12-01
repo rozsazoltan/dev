@@ -45,7 +45,7 @@ export class MemoryManager {
     requestIDs?: string[]
     replace?: boolean
     context?: string
-  }): Promise<{ id: string; replaced: boolean }> {
+  }): Promise<{ id: string; replaced: boolean; operationID?: string }> {
     const text = input.text.trim()
     if (!text) throw new Error("Project memory needs text.")
     const evidence = (input.evidence ?? []).map((item) => item.trim()).filter(Boolean)
@@ -74,7 +74,7 @@ export class MemoryManager {
         ...(previous ? [{ at, text: previous.text, evidence: previous.evidence, note: "Replaced" }] : []),
       ],
     }
-    await this.#client.retainDocument({
+    const accepted = await this.#client.retainDocument({
       documentID: id,
       text: JSON.stringify(envelope, null, 2),
       tags: [PROJECT_TAG, "orchestration:memory"],
@@ -82,7 +82,7 @@ export class MemoryManager {
       replace: true,
       context: input.context,
     })
-    return { id, replaced: Boolean(previous) }
+    return { id, replaced: Boolean(previous), operationID: accepted.operationID }
   }
 
   async get(id: string): Promise<{ id: string; envelope: MemoryEnvelope }> {
@@ -157,6 +157,11 @@ export class MemoryManager {
       evidence: source.envelope.evidence,
       requestIDs: source.envelope.requestIDs,
     })
+    // The durable write is asynchronous, so its operation must finish before the only other copy goes.
+    if (project.operationID) {
+      const state = await this.#client.waitForOperation(project.operationID)
+      if (state !== "completed") throw new Error(`Durable write is ${state}; the temporary source was kept.`)
+    }
     const durable = await this.#client.getDocument(project.id)
     if (!durable?.original_text) throw new Error("Durable write could not be confirmed; the temporary source was kept.")
     await this.#client.deleteDocument(input.id)

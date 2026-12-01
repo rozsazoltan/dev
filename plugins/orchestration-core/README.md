@@ -146,7 +146,7 @@ scopes, not a sandbox.
 | `bank` | integration template | Target bank; never guessed |
 | `apiUrl` | integration / `http://127.0.0.1:8890` | Hindsight server |
 | `token` | `HINDSIGHT_API_TOKEN` | Bearer token; http only on loopback |
-| `requestTimeoutMs` | `15000` | Per-request timeout, including body reads |
+| `requestTimeoutMs` | `15000` | Per-request timeout for submits and reads; extraction runs in a background operation and is polled |
 | `promptRegistry` | `true` | Capture user prompts |
 | `projectMemory` | `true` | Enable project memory tools |
 | `temporaryMemory` | `false` | Enable temporary documents |
@@ -169,7 +169,7 @@ scopes, not a sandbox.
 | --- | --- | --- |
 | Prompt capture before execution | Supported | `session.hook("prompt")` |
 | Distinguish synthetic/subagent prompts | Partial | Known markers filtered; origin is not fully documented |
-| Durable outbox and retry | Supported | Local storage journal, retried on prompts and tool calls |
+| Durable outbox and retry | Supported | Local storage journal; an entry retires only when its async retain operation completes |
 | Registry isolation from external recall | Partial | This plugin filters its own recall; the external Hindsight plugin can still recall registry text |
 | Project memory replace with history | Supported | Same document ID, `update_mode: replace` |
 | Temporary retention | Implemented, disabled | Needs a real scheduler and proven isolation |
@@ -187,8 +187,9 @@ scopes, not a sandbox.
   known synthetic markers and exposes the risk instead of claiming perfect exclusion.
 - Tags alone do not prove recall isolation. The official Hindsight plugin's automatic recall can
   still surface registry or temporary text; keep temporary memory disabled until that is resolved.
-- Registry writes trigger Hindsight extraction. Status transitions re-retain the document and may
-  create new derived observations; the record itself stays authoritative.
+- Registry writes trigger Hindsight extraction in a background operation. Status transitions
+  re-retain the document and may create new derived observations; the record itself stays
+  authoritative, and a superseded operation keeps its accepted id instead of duplicating work.
 - OMO-Slim detection is a heuristic over installed configuration; a renamed plugin entry is not detected.
 - Context measurement depends on assistant token usage; before the first response, or without
   usage, no threshold is enforced.
@@ -202,5 +203,6 @@ scopes, not a sandbox.
 ```bash
 npm install
 npm run typecheck
+npm test
 npm run purge-temporary
 ```

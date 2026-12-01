@@ -96,7 +96,13 @@ export interface OutboxEntry {
   attempts: number
   lastError?: string
   createdAt: string
+  /** Accepted async retain; replayed on retry so a resubmit cannot duplicate the write. */
+  operationID?: string
+  submittedAt?: string
 }
+
+/** Server-side state of an accepted async retain operation. */
+export type OperationState = "pending" | "processing" | "completed" | "failed" | "cancelled" | "not_found"
 
 export interface ContextReading {
   tokens?: number

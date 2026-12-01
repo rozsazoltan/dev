@@ -15,7 +15,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "purge-temporary": "node --experimental-strip-types src/purge-cli.ts"
+    "purge-temporary": "node --experimental-strip-types src/purge-cli.ts",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@opencode/plugin": "2.2.7"
