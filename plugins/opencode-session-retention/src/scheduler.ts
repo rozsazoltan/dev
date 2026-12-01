@@ -46,7 +46,7 @@ export interface SchedulerOptions {
   intervalMs: number
   startupDelayMs: number
   runOnStartup: boolean
-  run: (signal: AbortSignal) => Promise<void>
+  run: (signal: AbortSignal) => Promise<unknown>
   lease?: Lease
   onError?: (error: unknown) => void
 }

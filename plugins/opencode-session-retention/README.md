@@ -75,6 +75,16 @@ archived. When an entire idle lineage is eligible, descendants are archived befo
 Cycles never overlap. A storage lease (`ctx.storage`) keeps two plugin instances from running at the
 same time, and a stopped plugin aborts the cycle between sessions.
 
+## Reading and triggering a cycle
+
+Plugin log output does not reach `opencode.log`, so the plugin ships a tool:
+
+- `session_retention({ action: "status" })` — the configuration, the last cycle (stored in
+  `ctx.storage`), and the last error if one was recorded.
+- `session_retention({ action: "run", dryRun: true })` — runs the same cycle now and returns its
+  report. `dryRun` defaults to `true`; pass `false` to archive for real. A manual run shares the
+  scheduler's single-flight lock and the storage lease, so it cannot overlap a scheduled cycle.
+
 ## Failure behaviour
 
 - Listing or activity detection fails: the cycle is cancelled, nothing is archived.
@@ -90,9 +100,10 @@ npm run typecheck
 npm test
 ```
 
-27 tests cover duration parsing, option validation, the exact inactivity boundary, UTC-independent
+34 tests cover duration parsing, option validation, the exact inactivity boundary, UTC-independent
 arithmetic, active-session and hierarchy protection, orphan handling, idle-hierarchy ordering,
-pagination, archive verification, lease exclusivity and scheduler lifecycle.
+pagination, archive verification, lease exclusivity, scheduler lifecycle, report formatting and the
+tool's status/run/dry-run behaviour.
 
 ## Limitations
 
@@ -105,3 +116,5 @@ pagination, archive verification, lease exclusivity and scheduler lifecycle.
   are not coordinated. Run automatic retention from one host only.
 - Only `session.update` is used. There is no unarchive command, no deletion path and no direct database
   access.
+- The scheduled cycle's report lives in the host log and in `ctx.storage`; the tool is the only place a
+  session can read it.

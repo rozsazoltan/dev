@@ -1,12 +1,15 @@
 import { Plugin } from "@opencode/plugin"
 import { resolveConfig, type RetentionConfig } from "./config.ts"
 import { classify } from "./retention.ts"
+import { formatReport, SKIP_REASONS } from "./report.ts"
 import { Scheduler, storageLease, type KeyValueStore } from "./scheduler.ts"
 import { archiveSession, isActive, listSessions, toView, type SessionApiLike } from "./sessions.ts"
+import { createRetentionTool, type TimedError, type TimedReport } from "./tool.ts"
 import type { RetentionReport, SkipReason } from "./types.ts"
 
 const NAMESPACE = "opencode-session-retention"
-const SKIP_REASONS: SkipReason[] = ["archived", "active", "recent", "protected", "excluded-project", "subagent"]
+const LAST_REPORT_KEY = "opencode-session-retention.last-report"
+const LAST_ERROR_KEY = "opencode-session-retention.last-error"
 
 /**
  * Archives sessions that have been idle past `archiveAfter`. Archiving is the only mutation, it goes
@@ -28,7 +31,31 @@ export default Plugin.define({
     }
 
     const api = ctx.session as unknown as SessionApiLike
-    const runCycle = (signal: AbortSignal) => runRetention(api, config, projectID, signal)
+    const storage = ctx.storage as unknown as KeyValueStore
+    const remember = async (key: string, value: unknown): Promise<void> => {
+      try {
+        await storage.set(key, value)
+      } catch {
+        // The host log still carries the outcome; a storage failure must not stop the cycle.
+      }
+    }
+    const read = async <T>(key: string): Promise<T | undefined> => {
+      try {
+        return (await storage.get(key)) as T | undefined
+      } catch {
+        return undefined
+      }
+    }
+    /** A manual run sets the override once; the cycle consumes it before it archives anything. */
+    let nextDryRun: boolean | undefined
+    let lastCycle: RetentionReport | undefined
+    const executeCycle = async (signal: AbortSignal, dryRun: boolean): Promise<RetentionReport> => {
+      const report = await runRetention(api, config, projectID, signal, dryRun)
+      lastCycle = report
+      logReport(report, config)
+      await remember(LAST_REPORT_KEY, { at: new Date().toISOString(), report } satisfies TimedReport)
+      return report
+    }
     const scheduler = new Scheduler({
       intervalMs: config.checkIntervalMs,
       startupDelayMs: config.startupDelayMs,
@@ -38,17 +65,50 @@ export default Plugin.define({
         ttlMs: Math.max(60_000, config.checkIntervalMs),
       }),
       run: async (signal) => {
-        const report = await runCycle(signal)
-        logReport(report, config)
+        const dryRun = nextDryRun ?? config.dryRun
+        nextDryRun = undefined
+        await executeCycle(signal, dryRun)
       },
-      onError: (error) => console.warn(`[${NAMESPACE}] retention cycle failed: ${message(error)}`),
+      onError: (error) => {
+        const text = message(error)
+        console.warn(`[${NAMESPACE}] retention cycle failed: ${text}`)
+        void remember(LAST_ERROR_KEY, { at: new Date().toISOString(), error: text } satisfies TimedError)
+      },
     })
     scheduler.start()
+    await ctx.tool.transform((editor) => {
+      editor.add(
+        createRetentionTool({
+          archiveAfterMs: config.archiveAfterMs,
+          checkIntervalMs: config.checkIntervalMs,
+          dryRun: config.dryRun,
+          allProjects: config.allProjects,
+          lastReport: () => read<TimedReport>(LAST_REPORT_KEY),
+          lastError: () => read<TimedError>(LAST_ERROR_KEY),
+          run: async (dryRun) => {
+            nextDryRun = dryRun
+            lastCycle = undefined
+            const ran = await scheduler.trigger()
+            if (!ran) {
+              nextDryRun = undefined
+              return undefined
+            }
+            return lastCycle
+          },
+        }),
+      )
+    })
     return () => scheduler.stop()
   },
 })
 
-async function runRetention(api: SessionApiLike, config: RetentionConfig, projectID: string | undefined, signal?: AbortSignal): Promise<RetentionReport> {
+async function runRetention(
+  api: SessionApiLike,
+  config: RetentionConfig,
+  projectID: string | undefined,
+  signal?: AbortSignal,
+  dryRun = config.dryRun,
+): Promise<RetentionReport> {
   const started = Date.now()
   const listing = await listSessions(api, {
     archived: false,
@@ -70,7 +130,7 @@ async function runRetention(api: SessionApiLike, config: RetentionConfig, projec
   let archived = 0
   let failed = 0
   let recheckSkipped = 0
-  if (!config.dryRun) {
+  if (!dryRun) {
     for (const view of eligible) {
       // Disposal stops the cycle between sessions, never in the middle of one archive.
       if (signal?.aborted) break
@@ -98,7 +158,7 @@ async function runRetention(api: SessionApiLike, config: RetentionConfig, projec
     recheckSkipped,
     skipped,
     durationMs: Date.now() - started,
-    dryRun: config.dryRun,
+    dryRun,
   }
 }
 
@@ -111,15 +171,9 @@ async function readSession(api: SessionApiLike, id: string) {
 }
 
 function logReport(report: RetentionReport, config: RetentionConfig): void {
-  const skippedTotal = SKIP_REASONS.reduce((sum, reason) => sum + report.skipped[reason], 0) + report.recheckSkipped
-  console.log(
-    `[${NAMESPACE}] ${report.dryRun ? "dry run " : ""}retention cycle: scanned ${report.scanned}` +
-      `${report.unreadable ? ` (${report.unreadable} unreadable skipped)` : ""}, eligible ${report.eligible}, ` +
-      `archived ${report.archived}, failed ${report.failed}, skipped ${skippedTotal}, duration ${report.durationMs}ms`,
-  )
-  if (config.debug) {
-    console.log(`[${NAMESPACE}] skipped by reason: ${SKIP_REASONS.map((reason) => `${reason}=${report.skipped[reason]}`).join(", ")}; recheck=${report.recheckSkipped}`)
-  }
+  const [summary, reasons] = formatReport(report).split("\n")
+  console.log(`[${NAMESPACE}] ${summary}`)
+  if (config.debug) console.log(`[${NAMESPACE}] ${reasons}`)
 }
 
 function message(error: unknown): string {

@@ -78,6 +78,14 @@ SQLite locking does not survive the 9p/DrvFs bridge, so WSL gets a private index
   branches), initialization (single-flight, failure, timeout, `autoInit` off), and MCP entry
   create/update/disable behaviour.
 
+## Windows console windows
+
+The plugin spawns its own `codegraph init` with `windowsHide`, so init never opens a console window.
+The MCP server itself is spawned by OpenCode from the registered entry; if the host does not hide it,
+each project directory can still show one window per connection. With the plugin registering the entry,
+the manual `mcp.servers.codegraph` block in the global configuration is redundant and should be removed
+to avoid a second, unmanaged launch.
+
 ## Limitations
 
 - The readiness probe is a `stat` on `codegraph.db`; CodeGraph's deeper schema probe runs on its own
