@@ -27,3 +27,4 @@ Thumbs.db
 **/.claude/skills/
 /skills/
 plugins/plugin-doctor/node_modules/
+plugins/opencode-codegraph/node_modules/
