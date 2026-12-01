@@ -12,6 +12,19 @@ export interface SessionState {
   delegations: DelegationRecord[]
   context: { anchorTokens?: number; anchorAt?: string; estimatedChars?: number; nudgedAnchor?: string; nudgedAt?: string }
   lastRequestID?: string
+  /** Journal entries evicted by the size bound; reported instead of disappearing silently. */
+  outboxDropped?: number
+}
+
+/** Bounded so a long outage cannot grow local storage without limit. */
+export const OUTBOX_LIMIT = 100
+
+/** Discards the oldest entries past the cap and records the count, so nothing disappears silently. */
+export function boundOutbox(state: SessionState): void {
+  if (state.outbox.length <= OUTBOX_LIMIT) return
+  const dropped = state.outbox.length - OUTBOX_LIMIT
+  state.outbox.splice(0, dropped)
+  state.outboxDropped = (state.outboxDropped ?? 0) + dropped
 }
 
 const EMPTY: SessionState = { captured: {}, outbox: [], delegations: [], context: {} }
@@ -34,6 +47,7 @@ export class StateStore {
     return {
       captured: state.captured ?? {},
       outbox: state.outbox ?? [],
+      outboxDropped: state.outboxDropped,
       delegations: state.delegations ?? [],
       context: state.context ?? {},
       lastRequestID: state.lastRequestID,
@@ -81,6 +95,16 @@ export async function flushOutbox(client: HindsightClient, state: SessionState):
         continue
       }
       // The accepted operation died before extracting the current text: resubmit under a fresh id.
+      // A pruned operation record (`not_found`) is not proof of failure — the document may already
+      // hold the text — so the stored copy is checked before anything is re-extracted.
+      let stored: string | undefined
+      try {
+        stored = (await client.getDocument(entry.documentID))?.original_text ?? undefined
+      } catch {
+        remaining.push(entry)
+        continue
+      }
+      if (stored !== undefined && stored.trim() === entry.text.trim()) continue
       entry.attempts += 1
       entry.lastError = `retain operation ${status}`
       entry.operationID = undefined
@@ -108,4 +132,5 @@ export async function flushOutbox(client: HindsightClient, state: SessionState):
     }
   }
   state.outbox = remaining
+  boundOutbox(state)
 }

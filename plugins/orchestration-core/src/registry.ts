@@ -1,6 +1,6 @@
 import type { HindsightClient } from "./hindsight.ts"
-import type { StateStore, SessionState } from "./state.ts"
-import type { Requirement, RequestRecord, RequestStatus, StatusEvent } from "./types.ts"
+import { boundOutbox, type StateStore, type SessionState } from "./state.ts"
+import type { DocumentSummary, Requirement, RequestRecord, RequestStatus, StatusEvent } from "./types.ts"
 import { REQUEST_STATUSES } from "./types.ts"
 
 export const REGISTRY_TAG = "type:user-prompt"
@@ -119,19 +119,38 @@ export class Registry {
   readonly #client: HindsightClient
   readonly #state: StateStore
   readonly #project: string
-  readonly #locks = new Map<string, Promise<unknown>>()
+  readonly #maxPromptChars: number
+  readonly #locks: Map<string, Promise<unknown>>
   /** Last record written per request, so reads see it before Hindsight materialises the document. */
-  readonly #recent = new Map<string, string>()
+  readonly #recent: Map<string, string>
 
-  constructor(client: HindsightClient, state: StateStore, project: string) {
+  constructor(
+    client: HindsightClient,
+    state: StateStore,
+    project: string,
+    maxPromptChars = 16_000,
+    shared?: { locks: Map<string, Promise<unknown>>; recent: Map<string, string> },
+  ) {
     this.#client = client
     this.#state = state
     this.#project = project
+    this.#maxPromptChars = maxPromptChars
+    this.#locks = shared?.locks ?? new Map()
+    this.#recent = shared?.recent ?? new Map()
+  }
+
+  /** Bound to one tool call's abort signal; locks and the local copy stay shared with the parent. */
+  withSignal(signal?: AbortSignal): Registry {
+    return new Registry(this.#client.withSignal(signal), this.#state, this.#project, this.#maxPromptChars, {
+      locks: this.#locks,
+      recent: this.#recent,
+    })
   }
 
   /**
-   * Records the prompt before execution. The local journal is written first, so a failed Hindsight
-   * write leaves a retryable entry instead of losing the request.
+   * Records the prompt before execution. The captured marker and the journal entry are written in one
+   * state update, so an interrupted call cannot leave a prompt marked as captured but never queued.
+   * Text above maxPromptChars is cut, redacted before the cut so a secret is never half-stored.
    */
   async capture(input: {
     sessionID: string
@@ -141,13 +160,11 @@ export class Registry {
     createdAt?: string
   }): Promise<{ id: string; duplicate: boolean }> {
     const id = documentID(input.sessionID, input.messageID)
-    const duplicate = await this.#state.update(input.sessionID, (state) => {
-      if (state.captured[input.messageID]) return true
-      state.captured[input.messageID] = id
-      return false
-    })
-    if (duplicate) return { id, duplicate: true }
     const clean = redact(input.text)
+    const prompt =
+      clean.text.length > this.#maxPromptChars
+        ? `${clean.text.slice(0, this.#maxPromptChars)}\n\n[prompt truncated at ${this.#maxPromptChars} characters]`
+        : clean.text
     const at = input.createdAt ?? new Date().toISOString()
     const record: RequestRecord = {
       id,
@@ -159,26 +176,36 @@ export class Registry {
       bank: this.#client.bank,
       createdAt: at,
       updatedAt: at,
-      prompt: clean.text,
+      prompt,
       redactions: clean.redactions,
       status: "pending",
-      requirements: [{ id: "r1", text: clean.text, status: "pending", history: [{ at, status: "pending", note: "Captured before execution" }] }],
+      requirements: [{ id: "r1", text: prompt, status: "pending", history: [{ at, status: "pending", note: "Captured before execution" }] }],
       relatedIDs: [],
       history: [{ at, status: "pending", note: "Captured before execution" }],
     }
-    await this.#persist(input.sessionID, record)
+    const text = JSON.stringify(record, null, 2)
+    const duplicate = await this.#state.update(input.sessionID, (state) => {
+      if (state.captured[input.messageID]) return true
+      state.captured[input.messageID] = id
+      this.#journal(state, record, text)
+      return false
+    })
+    if (duplicate) return { id, duplicate: true }
+    this.#remember(id, text)
+    await this.#submit(input.sessionID, record, text)
     return { id, duplicate: false }
   }
 
   /**
-   * The locally written copy is newer than the stored document while its retain operation is still
-   * running, and is the only copy before Hindsight materialises a first write.
+   * Reads the stored record. The server copy wins once it exists, so another process' update is not
+   * masked; the local copy answers only while a first write is still unmaterialised.
    */
   async get(id: string): Promise<RequestRecord> {
-    const cached = this.#recent.get(id)
-    if (cached) return parseRecord(id, cached)
     const document = await this.#client.getDocument(id)
-    return parseRecord(id, document?.original_text)
+    if (document?.original_text) return parseRecord(id, document.original_text)
+    const cached = this.#recent.get(id)
+    if (!cached) throw new Error(`Registry document ${id} is not stored yet.`)
+    return parseRecord(id, cached)
   }
 
   /**
@@ -190,22 +217,25 @@ export class Registry {
     return pending ? parseRecord(id, pending) : this.get(id)
   }
 
-  async list(input: { status?: RequestStatus; limit?: number; offset?: number } = {}): Promise<{ records: RequestRecord[]; unreadable: number }> {
-    const page = await this.#client.listDocuments({ tags: [REGISTRY_TAG], limit: input.limit ?? 50, offset: input.offset ?? 0 })
+  async list(input: { status?: RequestStatus; limit?: number; offset?: number } = {}): Promise<{ records: RequestRecord[]; unreadable: number; total?: number }> {
+    const limit = input.limit ?? 50
+    const page = await this.#client.listDocuments({ tags: [REGISTRY_TAG], limit, offset: input.offset ?? 0 })
+    const summaries = (page.items ?? []).filter((summary) => summary.id)
+    // The list route omits the record text, so details are fetched concurrently instead of in series.
+    const documents = await Promise.all(summaries.map((summary) => this.#client.getDocument(summary.id).catch(() => undefined)))
     const records: RequestRecord[] = []
     let unreadable = 0
     const seen = new Set<string>()
-    for (const summary of page.items ?? []) {
+    summaries.forEach((summary, index) => {
       try {
-        const document = summary.id ? await this.#client.getDocument(summary.id) : undefined
-        const record = parseRecord(summary.id, document?.original_text)
+        const record = parseRecord(summary.id, documents[index]?.original_text)
         if (!input.status || record.status === input.status) records.push(record)
         seen.add(summary.id)
       } catch {
         unreadable += 1
       }
-    }
-    // Records retained in this session but not yet materialised are served from the local copy.
+    })
+    // Records retained here but not yet materialised are served from the local copy.
     for (const [id, text] of this.#recent) {
       if (seen.has(id)) continue
       try {
@@ -216,7 +246,8 @@ export class Registry {
       }
     }
     records.sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-    return { records, unreadable }
+    // Local records are added on top of the server page, so the caller's limit still holds.
+    return { records: records.slice(0, limit), unreadable, total: page.total }
   }
 
   /**
@@ -290,46 +321,53 @@ export class Registry {
   /**
    * Writes the authoritative document. The journal entry is written before the network call and kept
    * until the accepted retain operation completes, so an interrupted or slow extraction stays
-   * retryable: `capture` already marked the message as captured and will not attempt it again.
-   * Unchanged text keeps the same operation id, so a resubmit cannot duplicate the write; changed text
-   * takes a new one, because the server supersedes the older pending retain of the same document.
+   * retryable. Unchanged text keeps the same operation id, so a resubmit cannot duplicate the write;
+   * changed text takes a new one, because the server supersedes the older pending retain.
    */
   async #persist(sessionID: string, record: RequestRecord): Promise<void> {
     const text = JSON.stringify(record, null, 2)
+    const operationID = await this.#state.update(sessionID, (state) => this.#journal(state, record, text))
+    this.#remember(record.id, text)
+    await this.#submit(sessionID, record, text, operationID)
+  }
+
+  /** Adds or refreshes the journal entry and returns the operation id it already holds. */
+  #journal(state: SessionState, record: RequestRecord, text: string): string | undefined {
     const tags = tagsFor(record)
     const metadata = metadataFor(record)
-    const operationID = await this.#state.update(sessionID, (state) => {
-      const existing = state.outbox.find((entry) => entry.documentID === record.id)
-      if (!existing) {
-        state.outbox.push({
-          id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-          kind: "retain",
-          documentID: record.id,
-          text,
-          tags,
-          metadata,
-          attempts: 0,
-          createdAt: new Date().toISOString(),
-        })
-      } else {
-        if (existing.text !== text) {
-          existing.operationID = undefined
-          existing.submittedAt = undefined
-        }
-        existing.text = text
-        existing.tags = tags
-        existing.metadata = metadata
-      }
-      state.lastRequestID = record.id
-      return state.outbox.find((entry) => entry.documentID === record.id)?.operationID
-    })
-    this.#remember(record.id, text)
-    try {
-      const accepted = await this.#client.retainDocument({
+    const existing = state.outbox.find((entry) => entry.documentID === record.id)
+    if (!existing) {
+      state.outbox.push({
+        id: `outbox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        kind: "retain",
         documentID: record.id,
         text,
         tags,
         metadata,
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+      })
+    } else {
+      if (existing.text !== text) {
+        existing.operationID = undefined
+        existing.submittedAt = undefined
+      }
+      existing.text = text
+      existing.tags = tags
+      existing.metadata = metadata
+    }
+    state.lastRequestID = record.id
+    boundOutbox(state)
+    return state.outbox.find((entry) => entry.documentID === record.id)?.operationID
+  }
+
+  async #submit(sessionID: string, record: RequestRecord, text: string, operationID?: string): Promise<void> {
+    try {
+      const accepted = await this.#client.retainDocument({
+        documentID: record.id,
+        text,
+        tags: tagsFor(record),
+        metadata: metadataFor(record),
         replace: true,
         ...(operationID ? { operationID } : {}),
       })
