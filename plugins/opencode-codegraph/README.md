@@ -86,6 +86,10 @@ each project directory can still show one window per connection. With the plugin
 the manual `mcp.servers.codegraph` block in the global configuration is redundant and should be removed
 to avoid a second, unmanaged launch.
 
+The plugin also rewrites the entry's command to the configured one on every load. A leftover wrapper
+(`npx -y @colbymchenry/codegraph`, a shell script or `mise exec --`) therefore cannot survive: it was
+re-spawned per project directory and opened one console window each time.
+
 ## Limitations
 
 - The readiness probe is a `stat` on `codegraph.db`; CodeGraph's deeper schema probe runs on its own
