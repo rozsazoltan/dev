@@ -22,7 +22,20 @@ test("browseServer keeps the command and environment", () => {
     command: ["C:\\bin\\browse.exe", "mcp"],
     environment: { OPENCODE_BROWSER_RUNTIME: "auto-update" },
     disabled: false,
+    pool: true,
   })
+})
+
+test("pool can be turned off for a created entry", () => {
+  const e = editor()
+  applyBrowseServer(e, { name: "browse", command: ["b", "mcp"], environment: {}, pool: false, available: true })
+  assert.equal(e.get("browse").pool, false)
+})
+
+test("pool is written on an existing entry and never dropped", () => {
+  const e = editor({ browse: { type: "local", command: ["old", "mcp"], disabled: false, pool: false } })
+  applyBrowseServer(e, { name: "browse", command: ["b", "mcp"], environment: {}, available: true })
+  assert.equal(e.get("browse").pool, true)
 })
 
 test("an absent entry is created", () => {

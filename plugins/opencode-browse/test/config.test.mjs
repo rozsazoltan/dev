@@ -9,6 +9,7 @@ test("defaults resolve the args, environment and server name", () => {
   assert.deepEqual(config.args, ["mcp"])
   assert.deepEqual(config.environment, { OPENCODE_BROWSER_RUNTIME: "auto-update" })
   assert.equal(config.codemode, undefined)
+  assert.equal(config.pool, true)
   assert.equal(config.debug, false)
 })
 
