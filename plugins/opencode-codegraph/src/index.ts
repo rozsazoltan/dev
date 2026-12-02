@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { resolveConfig, type CodegraphConfig } from "./config.ts"
 import { IndexManager } from "./index-manager.ts"
 import { applyCodegraphServer } from "./mcp.ts"
+import { resolveLauncher } from "./launcher.ts"
 
 interface WorktreeSessions {
   readonly location: { readonly project: { readonly id: string } }
@@ -24,8 +25,11 @@ export default Plugin.define({
   id: "rozsazoltan.opencode-codegraph",
   async setup(ctx) {
     const config = resolveConfig(ctx.options)
+    // The bundled CLI replaces an `npx` prefix, so no package-runner shim sits between the host
+    // and the server. See launcher.ts for why that matters on Windows.
+    const command = resolveLauncher(config.command)
     const projectRoot = ctx.location.project?.canonical || ctx.location.directory
-    const manager = new IndexManager(config)
+    const manager = new IndexManager({ ...config, command })
     const abort = new AbortController()
 
     // Start indexing immediately; every consumer below shares this promise through the manager.
@@ -36,7 +40,7 @@ export default Plugin.define({
     await ctx.mcp.transform((editor) => {
       const action = applyCodegraphServer(editor, {
         name: config.serverName,
-        command: config.command,
+        command,
         projectRoot,
         enabled: true,
       })

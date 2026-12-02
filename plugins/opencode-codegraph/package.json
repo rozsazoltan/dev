@@ -15,6 +15,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
+    "@colbymchenry/codegraph": "^1.6.7",
     "@opencode/plugin": "2.2.7"
   },
   "devDependencies": {
