@@ -25,6 +25,7 @@ export default Plugin.define({
         command: [executable, ...config.args],
         environment: config.environment,
         codemode: config.codemode,
+        pool: config.pool,
         available,
       })
       log(config, `MCP server ${config.serverName} ${action} -> ${executable}`)

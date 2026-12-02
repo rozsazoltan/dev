@@ -42,6 +42,7 @@ A `disabled` entry is re-enabled once the binary is found.
 | `args` | `["mcp"]` | Arguments appended after the executable. |
 | `environment` | `{ OPENCODE_BROWSER_RUNTIME: "auto-update" }` | Merged over the entry's existing environment. |
 | `codemode` | unset | Leave the host default (code-mode tools). Set `false` for direct tools. |
+| `pool` | `true` | Share one MCP connection across directories, so `browse.exe` runs once instead of once per project. |
 | `debug` | `false` | Log the resolved command. |
 
 ## Executable resolution
@@ -62,12 +63,14 @@ host to spawn a missing command for every project.
 - The command is **replaced**, not preserved, so an existing `powershell`/`cmd` wrapper disappears.
 - The environment is merged, so unrelated keys an operator set are kept.
 - `disabled: false` is written when the binary exists; the plugin does not manage a separate gate.
+- `pool: true` is written, so the host keeps one `browse.exe` for every open directory instead of
+  one per project.
 
 ## Limits
 
 - The plugin cannot choose the host's spawn flags (`windowsHide`, `stdio`). It removes the shell
-  wrapper, which is the guaranteed window source; a console window from the host's own `CreateProcess`
-  call is outside plugin control.
+  wrapper and pools the connection: what remains is at most one console window for the whole server,
+  created by the host's own `CreateProcess` call and outside plugin control.
 - The Windows profile list comes from `/mnt/c/Users`; a machine without WSL or without that mount
   falls back to `executable`, `OPENCODE_BROWSE_EXE` or `PATH`.
 - Verified with unit tests only. The live MCP connection after replacement was not exercised here.

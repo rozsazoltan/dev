@@ -5,6 +5,7 @@ export interface ServerView {
   environment?: Record<string, string>
   disabled?: boolean
   codemode?: boolean
+  pool?: boolean
 }
 
 export interface McpEditorLike {
@@ -20,13 +21,19 @@ export interface LocalServer extends ServerView {
   disabled: boolean
 }
 
-export function browseServer(command: string[], environment: Record<string, string>, codemode?: boolean): LocalServer {
+export function browseServer(
+  command: string[],
+  environment: Record<string, string>,
+  codemode?: boolean,
+  pool = true,
+): LocalServer {
   return {
     type: "local",
     command: [...command],
     environment: { ...environment },
     disabled: false,
     ...(codemode === undefined ? {} : { codemode }),
+    pool,
   }
 }
 
@@ -44,6 +51,7 @@ export function applyBrowseServer(
     command: string[]
     environment: Record<string, string>
     codemode?: boolean
+    pool?: boolean
     available: boolean
   },
 ): "created" | "updated" | "disabled" | "absent" {
@@ -56,7 +64,7 @@ export function applyBrowseServer(
     return "disabled"
   }
   if (!existing) {
-    editor.set(input.name, browseServer(input.command, input.environment, input.codemode))
+    editor.set(input.name, browseServer(input.command, input.environment, input.codemode, input.pool ?? true))
     return "created"
   }
   editor.update(input.name, (config) => {
@@ -65,6 +73,7 @@ export function applyBrowseServer(
     config.environment = { ...(config.environment ?? {}), ...input.environment }
     config.disabled = false
     if (input.codemode !== undefined) config.codemode = input.codemode
+    config.pool = input.pool ?? true
   })
   return "updated"
 }

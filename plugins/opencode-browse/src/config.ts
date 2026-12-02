@@ -15,6 +15,12 @@ export interface BrowseConfig {
   environment: Record<string, string>
   /** Leave undefined to keep the host default (code mode) for the browse tools. */
   codemode?: boolean
+  /**
+   * Share one MCP connection across directories. `browse.exe` is a console binary, and the host
+   * spawns a local server per project, so without this every open project gets its own process and
+   * its own console window.
+   */
+  pool: boolean
   debug: boolean
 }
 
@@ -31,6 +37,7 @@ export function resolveConfig(raw: Record<string, unknown> | undefined): BrowseC
     args: strings(options.args) ?? [...DEFAULT_ARGS],
     environment: { ...DEFAULT_ENVIRONMENT, ...environment(options.environment) },
     codemode: typeof options.codemode === "boolean" ? options.codemode : undefined,
+    pool: options.pool !== false,
     debug: options.debug === true,
   }
 }
