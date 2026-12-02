@@ -27,12 +27,12 @@ test("a missing server is created with the worktree as its cwd", () => {
   })
 })
 
-test("an existing server keeps its command and only follows the worktree", () => {
-  const target = editor({ codegraph: { type: "local", command: ["codegraph", "serve", "--mcp", "--quiet"], cwd: "/old", disabled: true } })
+test("an existing server is reconciled to the configured command and follows the worktree", () => {
+  const target = editor({ codegraph: { type: "local", command: ["npx", "-y", "@colbymchenry/codegraph"], cwd: "/old", disabled: true } })
   assert.equal(applyCodegraphServer(target, { name: "codegraph", command: ["ignored"], projectRoot: "/work/tree", enabled: true }), "updated")
   assert.deepEqual(target.servers.get("codegraph"), {
     type: "local",
-    command: ["codegraph", "serve", "--mcp", "--quiet"],
+    command: ["ignored", "serve", "--mcp"],
     cwd: "/work/tree",
     disabled: false,
   })

@@ -24,9 +24,9 @@ export function codegraphServer(command: string[], projectRoot: string): LocalSe
 }
 
 /**
- * Keeps the MCP entry pointed at the project that is being indexed. An existing entry keeps its
- * own command, because the operator may have pinned a version or a wrapper; only `cwd` and the
- * disabled flag are corrected.
+ * Keeps the MCP entry pointed at the project that is being indexed, and at the configured command.
+ * A stale command is the reason a leftover `npx` or shell wrapper keeps spawning a console window
+ * on Windows hosts: the wrapper survives every reconciliation and the host spawns it per directory.
  */
 export function applyCodegraphServer(
   editor: McpEditorLike,
@@ -45,7 +45,7 @@ export function applyCodegraphServer(
     return "created"
   }
   editor.update(input.name, (config) => {
-    if (!Array.isArray(config.command) || config.command.length === 0) config.command = [...input.command, "serve", "--mcp"]
+    config.command = [...input.command, "serve", "--mcp"]
     config.cwd = input.projectRoot
     config.disabled = false
   })
