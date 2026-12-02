@@ -35,7 +35,7 @@ opencode plugin add 'github:rozsazoltan/dev#master::path:plugins/opencode-instru
 
 The package is separate from APM's `plugin.json` bundles. **Do not assume `apm install` will install an executable OpenCode V2 server plugin.**
 
-No options are required. The plugin always reads its eight built-in files from `instructions/` in the installed package, then every `*.md` in the project's `.agents/instructions/` and `.opencode/instructions/`, then every `*.md` in `~/.config/opencode/instructions/` (`$XDG_CONFIG_HOME` is honored). Use the **Instructions** dialog to disable individual files. Built-in files resolve from the installed plugin, not your project or working directory.
+No options are required. The plugin always reads its nine built-in files from `instructions/` in the installed package, then every `*.md` in the project's `.agents/instructions/` and `.opencode/instructions/`, then every `*.md` in `~/.config/opencode/instructions/` (`$XDG_CONFIG_HOME` is honored). Use the **Instructions** dialog to disable individual files. Built-in files resolve from the installed plugin, not your project or working directory.
 
 Use the *object form* in global `~/.config/opencode/opencode.jsonc` to override sources or other options. Explicit `sources` add project-scope files; they do not replace the built-in or default directories. Set `includeBuiltin` or `includeDefaultDirectories` to `false` to drop those scopes. Add this entry to the existing `plugins` array; preserve existing entries:
 
