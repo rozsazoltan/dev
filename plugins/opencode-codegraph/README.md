@@ -36,7 +36,7 @@ command is preserved and only `cwd` and `disabled` are corrected.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `command` | `["npx", "-y", "@colbymchenry/codegraph"]` | Command prefix for the CLI; `init`/`serve --mcp` are appended |
+| `command` | `["npx", "-y", "@colbymchenry/codegraph"]` | Command prefix for the CLI; `init`/`serve --mcp` are appended. A package-runner prefix is rewritten to the bundled CLI |
 | `serverName` | `codegraph` | MCP entry name; tools appear as `<serverName>_<tool>` |
 | `toolPrefix` | `codegraph` | Tool-name prefix the verification hook reacts to |
 | `autoInit` | `true` | Initialize a missing index |
@@ -74,7 +74,7 @@ SQLite locking does not survive the 9p/DrvFs bridge, so WSL gets a private index
 ## Verification
 
 - `npm run typecheck` clean.
-- `npm test` 20/20: configuration defaults and validation, data-directory rules (including both WSL
+- `npm test` 25/25: configuration defaults and validation, data-directory rules (including both WSL
   branches), initialization (single-flight, failure, timeout, `autoInit` off), and MCP entry
   create/update/disable behaviour.
 
@@ -89,6 +89,12 @@ to avoid a second, unmanaged launch.
 The plugin also rewrites the entry's command to the configured one on every load. A leftover wrapper
 (`npx -y @colbymchenry/codegraph`, a shell script or `mise exec --`) therefore cannot survive: it was
 re-spawned per project directory and opened one console window each time.
+
+The plugin ships `@colbymchenry/codegraph` as a dependency and, when the configured command starts with
+a package runner (`npx`, `npm`, `pnpm`, `yarn`, `bunx`), registers `node <bundled cli> serve --mcp`
+instead. On Windows an `npx` is often a mise shim that re-executes itself as `mise x -- npx`, and that
+intermediate console process is the window. A command that is not a runner, or that names another
+package, is left untouched.
 
 ## Limitations
 
