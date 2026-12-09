@@ -1,6 +1,6 @@
 # Git Worktrees
 
-- Keep worktrees at the configured location: OpenCode's `worktree.directory`, or Worktrunk's global `worktree-path` template. Verify the effective Worktrunk config with `wt config show`; the XDG config is `~/.config/worktrunk/config.toml`.
+- Keep worktrees at the configured location: OpenCode's `worktree.directory`, or Worktrunk's global `worktree-path` template. Worktrunk's global config is `~/.config/worktrunk/config.toml` (XDG); verify the effective `worktree-path` with `wt config show`.
 - Worktrunk may place worktrees outside the repository, for example `.../.worktrees/<owner>/<remote-repo>/<branch>`. Do not assume `<repo>/.worktrees/<name>`.
 - Windows and WSL have separate Worktrunk configs and `worktree-path` values, so do not reuse one side's absolute path on the other.
 - Never create worktrees in temporary directories or outside the configured location.
