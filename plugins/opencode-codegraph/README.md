@@ -1,12 +1,9 @@
 # @rozsazoltan/opencode-codegraph
 
-OpenCode V2 plugin that keeps **one CodeGraph index per Git worktree** and registers the CodeGraph
-MCP server pointed at it.
+OpenCode V2 plugin that initializes **one CodeGraph index per Git worktree**.
 
-Without it, a worktree under `<repo>/.worktrees/<name>` walks up to the repository root and answers
-from the wrong index, or a missing index silently degrades to plain file tools. The plugin checks the
-index that belongs to the directory, initializes it when it is missing, and keeps the MCP entry in
-step with the worktree that is open.
+The plugin initializes the index for the directory that is open and optionally prepares newly
+reported worktrees. MCP registration and server lifecycle belong to OpenCode configuration.
 
 ## Install
 
@@ -14,13 +11,12 @@ step with the worktree that is open.
 {
   "plugins": [
     {
-      "package": "github:rozsazoltan/dev#main::path:plugins/opencode-codegraph",
+      "package": "github:rozsazoltan/dev#master::path:plugins/opencode-codegraph",
       "options": {
-        "command": ["mise", "exec", "--", "npx", "-y", "@colbymchenry/codegraph"],
+        "command": ["{env:CODEGRAPH_NODE}", "-e", "require(require('os').homedir()+'/.config/opencode/codegraph-launch.js')"],
         "autoInit": true,
         "worktreeIsolation": true,
         "localOnly": true,
-        "verifyBeforeToolCall": true,
         "failOpen": true,
         "debug": false
       }
@@ -29,36 +25,26 @@ step with the worktree that is open.
 }
 ```
 
-A global `mcp.codegraph` entry is not needed: the plugin manages it. If one already exists, its
-command is preserved and only `cwd` and `disabled` are corrected.
-
 ## Options
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `command` | `["npx", "-y", "@colbymchenry/codegraph"]` | Command prefix for the CLI; `init`/`serve --mcp` are appended. A package-runner prefix is rewritten to the bundled CLI |
-| `serverName` | `codegraph` | MCP entry name; tools appear as `<serverName>_<tool>` |
-| `toolPrefix` | `codegraph` | Tool-name prefix the verification hook reacts to |
+| `command` | `["npx", "-y", "@colbymchenry/codegraph"]` | Command prefix for the CLI; `init` is appended |
 | `autoInit` | `true` | Initialize a missing index |
 | `worktreeIsolation` | `true` | Prepare every worktree the runtime reports |
 | `localOnly` | `true` | Pass `--local-only`, so the index stays out of version control |
-| `verifyBeforeToolCall` | `true` | Re-check the index before a CodeGraph tool call |
 | `initTimeoutMs` | `600000` | Hard limit for one `codegraph init` (1 s – 1 h) |
 | `statusTtlMs` | `30000` | Reuse a positive index check for this long |
 | `failOpen` | `true` | Let other work continue when indexing fails |
-| `debug` | `false` | Log index and MCP decisions |
+| `debug` | `false` | Log index and worktree decisions |
 
 ## Behaviour
 
-1. **Setup** — resolves the project root (`location.project.canonical`), starts `codegraph init`
-   when the database is missing, and writes the MCP entry with `cwd` set to that root.
+1. **Setup** — initializes the current directory when its database is missing.
 2. **Worktrees** — `worktree.updated` carries no path, so the plugin re-lists the project's
    worktrees through `ctx.worktree.list` and prepares each one.
-3. **Tool calls** — a tool whose name starts with `toolPrefix` waits for the same single-flight
-   initialization before it runs. Failures are thrown when `failOpen` is off, and only logged
-   otherwise.
-
 Every directory has at most one initialization in flight, and a present index is never rebuilt.
+With `failOpen: false`, setup fails if initialization fails; otherwise setup continues.
 
 ## Where the index lives
 
@@ -73,36 +59,18 @@ SQLite locking does not survive the 9p/DrvFs bridge, so WSL gets a private index
 
 ## Verification
 
-- `npm run typecheck` clean.
-- `npm test` 25/25: configuration defaults and validation, data-directory rules (including both WSL
-  branches), initialization (single-flight, failure, timeout, `autoInit` off), and MCP entry
-  create/update/disable behaviour.
+- Run `npm run typecheck` and `npm test` to validate the plugin.
 
 ## Windows console windows
 
-The plugin spawns its own `codegraph init` with `windowsHide`, so init never opens a console window.
-The MCP server itself is spawned by OpenCode from the registered entry; if the host does not hide it,
-each project directory can still show one window per connection. With the plugin registering the entry,
-the manual `mcp.servers.codegraph` block in the global configuration is redundant and should be removed
-to avoid a second, unmanaged launch.
-
-The plugin also rewrites the entry's command to the configured one on every load. A leftover wrapper
-(`npx -y @colbymchenry/codegraph`, a shell script or `mise exec --`) therefore cannot survive: it was
-re-spawned per project directory and opened one console window each time.
-
-The plugin ships `@colbymchenry/codegraph` as a dependency and, when the configured command starts with
-a package runner (`npx`, `npm`, `pnpm`, `yarn`, `bunx`), registers `node <bundled cli> serve --mcp`
-instead. On Windows an `npx` is often a mise shim that re-executes itself as `mise x -- npx`, and that
-intermediate console process is the window. A command that is not a runner, or that names another
-package, is left untouched.
+The plugin runs only `codegraph init`; it does not start or configure an MCP server. This command uses
+a real Node executable and the existing `codegraph-launch.js` script to avoid Windows package-runner
+shims. The wrapper is machine-local, not bundled, and installs no dependencies automatically.
 
 ## Limitations
 
 - The readiness probe is a `stat` on `codegraph.db`; CodeGraph's deeper schema probe runs on its own
   MCP calls. A database file that was created but never filled counts as ready here.
-- The plugin was not exercised inside a live OpenCode session in this change: the runtime API is
-  used as typed by `@opencode/plugin` 2.2.7, but event delivery and MCP reload behaviour on a running
-  host are unverified.
-- MCP configuration is process-wide. When several sessions run in different worktrees of the same
-  project, the entry points at the worktree that loaded last.
+- The plugin was not exercised inside a live OpenCode session in this change; worktree event delivery
+  on a running host is unverified.
 - The plugin never deletes an index; `codegraph uninit` stays a manual step.
