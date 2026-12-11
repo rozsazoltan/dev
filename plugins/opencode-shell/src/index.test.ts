@@ -8,7 +8,7 @@ vi.mock("node:fs/promises", () => ({ access: calls.access }))
 import plugin, { augment, previewRewrite } from "./index"
 import devPlugin from "./dev/index"
 import { versionProbe } from "./diagnostics"
-import { managedEnvironment, mergeEnvironment } from "./environment"
+import { applyEnvironment, managedEnvironment, mergeEnvironment } from "./environment"
 import { InventoryCache, parseInventory } from "./inventory"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -48,6 +48,12 @@ describe("managed environment resolution", () => {
 
   it("merges Windows Path overrides without duplicate case variants", () => {
     expect(mergeEnvironment({ Path: "old", PATH: "duplicate", KEEP: "yes" }, { PATH: "managed", keep: "updated" }, true)).toEqual({ PATH: "managed", keep: "updated" })
+  })
+
+  it("applies a managed environment in place without duplicate case variants", () => {
+    const target = { Path: "old", PATH: "duplicate", KEEP: "yes" }
+    applyEnvironment(target, { PATH: "managed", keep: "updated" }, true)
+    expect(target).toEqual({ PATH: "managed", keep: "updated" })
   })
 
   it.skipIf(process.platform === "win32")("uses only the documented user installer location after PATH misses", async () => {
@@ -102,7 +108,37 @@ describe("managed environment resolution", () => {
   })
 })
 
-function context(debug: unknown = false) {
+describe("server environment", () => {
+  const original = { ...process.env }
+  const restore = () => {
+    for (const key of Object.keys(process.env)) delete process.env[key]
+    Object.assign(process.env, original)
+  }
+  beforeEach(restore)
+
+  it("does not apply the mise environment unless enabled", async () => {
+    calls.run.mockImplementation((_file, _args, _options, callback) => {
+      callback(null, JSON.stringify({ PATH: "/managed", MISE_SERVER: "1" }))
+      return { stdin: { on: vi.fn(), end: vi.fn() } }
+    })
+    const fixture = context()
+    await plugin.setup(fixture.ctx)
+    expect(process.env).toEqual(original)
+  })
+
+  it("applies the mise environment at setup when enabled", async () => {
+    calls.run.mockImplementation((_file, _args, _options, callback) => {
+      callback(null, JSON.stringify({ PATH: "/managed", MISE_SERVER: "1" }))
+      return { stdin: { on: vi.fn(), end: vi.fn() } }
+    })
+    const fixture = context(false, { serverEnvironment: true })
+    await plugin.setup(fixture.ctx)
+    expect(process.env.PATH).toBe("/managed")
+    expect(process.env.MISE_SERVER).toBe("1")
+  })
+})
+
+function context(debug: unknown = false, extra: Record<string, unknown> = {}) {
   let hook: (event: ShellCreateBefore) => Promise<void>
   let permissionHook: (event: PermissionEvaluation) => void
   let contextHook: (event: { system: { type: string; text: string }[] }) => void | Promise<void>
@@ -111,7 +147,7 @@ function context(debug: unknown = false) {
   const prompt = vi.fn()
   const tools: { name: string; input: unknown; options: unknown; execute(input?: unknown): Promise<{ content: string }> }[] = []
   const ctx = {
-    options: { debug }, app: { version: "2.0.21" }, location: { directory: "/private-project" },
+    options: { debug, ...extra }, app: { version: "2.0.21" }, location: { directory: "/private-project" },
     shell: { hook: vi.fn((_name, callback) => { hook = callback }) },
     permission: { hook: vi.fn((_name, callback) => { permissionHook = callback }) },
     command: { transform: vi.fn((callback) => callback({ add: (definition: (typeof commands)[number]) => { commands.push(definition) } })) },

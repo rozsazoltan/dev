@@ -29,9 +29,11 @@ Then add the plugin to your OpenCode configuration:
 2. If RTK is available in that environment, it rewrites supported commands to reduce output.
 3. OpenCode checks permissions before running the rewritten command.
 
-You do not need to activate mise in a terminal first. Missing mise or RTK is fine: the plugin keeps the existing environment or command. It does not install tools, source shell profiles, or change the server's global environment.
+At server startup, if `serverEnvironment` is enabled, the plugin also loads the plugin location's mise environment into the OpenCode server process. This is one global environment for the service, so snapshots and plugin subprocesses use the real tool binaries; project-specific mise environments still apply per shell command.
 
-Mise must be on the OpenCode server's PATH or at `~/.local/bin/mise` (Unix) / `~\.local\bin\mise.exe` (Windows). Restart the OpenCode service after changing its PATH.
+You do not need to activate mise in a terminal first. Missing mise or RTK is fine: the plugin keeps the existing environment or command. By default, it does not install tools, source shell profiles, or change the server's global environment.
+
+Mise must be on the OpenCode server's PATH or at `~/.local/bin/mise` (Unix) / `~\.local\bin\mise.exe` (Windows). Restart the OpenCode service after changing its PATH or enabling `serverEnvironment`.
 
 - Set `RTK_DISABLED=1` to turn off rewriting.
 - Complex PowerShell commands and unsupported shells stay unchanged.
@@ -53,7 +55,7 @@ The plugin tells the agent which selected mise tools are installed. The list ref
 
 Recognized tool installations and installer downloads require approval. Existing permission denies stay in place. The agent is also told to ask first and prefer mise for approved installs. Detection can miss scripts or unusual commands; it is **not a security sandbox**.
 
-**Use trusted projects only.** Loading a trusted mise configuration can run its scripts before shell permission approval, even during diagnostics. Automatic tool installation is disabled.
+**Use trusted projects only.** Loading a trusted mise configuration can run its scripts before shell permission approval, even during diagnostics, and at startup when `serverEnvironment` is enabled. Automatic tool installation is disabled.
 
 ## Commands
 
@@ -71,6 +73,16 @@ Logging is off by default. To enable debug logs:
   "plugins": [{ "package": "@rozsazoltan/opencode-shell", "options": { "debug": true } }]
 }
 ```
+
+To apply the plugin location's mise environment once at server startup:
+
+```json
+{
+  "plugins": [{ "package": "@rozsazoltan/opencode-shell", "options": { "serverEnvironment": true } }]
+}
+```
+
+This changes the server process environment for the whole service. Restart the service after enabling it.
 
 Debug logs exclude commands, paths, environment values, and raw errors. Their destination depends on the OpenCode host.
 
