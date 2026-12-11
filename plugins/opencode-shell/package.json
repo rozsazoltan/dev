@@ -43,7 +43,6 @@
     "src/index.ts",
     "src/diagnostics.ts",
     "src/environment.ts",
-    "src/server-path.ts",
     "src/inventory.ts",
     "THIRD_PARTY_NOTICES"
   ]

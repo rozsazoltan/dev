@@ -116,29 +116,26 @@ describe("server environment", () => {
   }
   beforeEach(restore)
 
-  it("does not apply the mise environment unless enabled", async () => {
+  it("applies the mise environment at setup by default", async () => {
     calls.run.mockImplementation((_file, _args, _options, callback) => {
       callback(null, JSON.stringify({ PATH: "/managed", MISE_SERVER: "1" }))
       return { stdin: { on: vi.fn(), end: vi.fn() } }
     })
-    const fixture = context()
-    await plugin.setup(fixture.ctx)
-    expect(process.env).toEqual(original)
-  })
-
-  it("applies the mise environment at setup when enabled", async () => {
-    calls.run.mockImplementation((_file, _args, _options, callback) => {
-      callback(null, JSON.stringify({ PATH: "/managed", MISE_SERVER: "1" }))
-      return { stdin: { on: vi.fn(), end: vi.fn() } }
-    })
-    const fixture = context(false, { serverEnvironment: true })
+    const fixture = context(false, {}, true)
     await plugin.setup(fixture.ctx)
     expect(process.env.PATH).toBe("/managed")
     expect(process.env.MISE_SERVER).toBe("1")
   })
+
+  it("does not apply the mise environment when explicitly disabled", async () => {
+    const fixture = context(false, { serverEnvironment: false })
+    await plugin.setup(fixture.ctx)
+    expect(process.env).toEqual(original)
+    expect(calls.run).not.toHaveBeenCalled()
+  })
 })
 
-function context(debug: unknown = false, extra: Record<string, unknown> = {}) {
+function context(debug: unknown = false, extra: Record<string, unknown> = {}, applyServerEnvironment = false) {
   let hook: (event: ShellCreateBefore) => Promise<void>
   let permissionHook: (event: PermissionEvaluation) => void
   let contextHook: (event: { system: { type: string; text: string }[] }) => void | Promise<void>
@@ -146,8 +143,9 @@ function context(debug: unknown = false, extra: Record<string, unknown> = {}) {
   const synthetic = vi.fn()
   const prompt = vi.fn()
   const tools: { name: string; input: unknown; options: unknown; execute(input?: unknown): Promise<{ content: string }> }[] = []
+  const options = applyServerEnvironment ? { debug, ...extra } : { debug, serverEnvironment: false, ...extra }
   const ctx = {
-    options: { debug, ...extra }, app: { version: "2.0.21" }, location: { directory: "/private-project" },
+    options, app: { version: "2.0.21" }, location: { directory: "/private-project" },
     shell: { hook: vi.fn((_name, callback) => { hook = callback }) },
     permission: { hook: vi.fn((_name, callback) => { permissionHook = callback }) },
     command: { transform: vi.fn((callback) => callback({ add: (definition: (typeof commands)[number]) => { commands.push(definition) } })) },
