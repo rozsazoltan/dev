@@ -57,6 +57,39 @@ With `failOpen: false`, setup fails if initialization fails; otherwise setup con
 The WSL rule mirrors CodeGraph's own: Windows CodeGraph opens `.codegraph` in the same tree, and
 SQLite locking does not survive the 9p/DrvFs bridge, so WSL gets a private index.
 
+## MCP configuration
+
+The plugin deliberately does not register an MCP server. The previous behaviour added one `codegraph`
+entry per worktree and started it eagerly, so a server with 24 open projects ran 26 MCP servers and
+about 50 Node processes even when no CodeGraph tool was called. Register one global entry and keep it
+disabled; connect it from `/mcps` only when you need `codegraph_explore`.
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "codegraph": {
+        "type": "local",
+        "command": [
+          "{env:CODEGRAPH_NODE}",
+          "-e",
+          "require(require('os').homedir()+'/.config/opencode/codegraph-launch.js')",
+          "serve",
+          "--mcp"
+        ],
+        "cwd": "~",
+        "disabled": true
+      }
+    }
+  }
+}
+```
+
+`disabled: true` prevents a process from starting for every open directory. OpenCode keeps one stdio
+connection per directory (CodeGraph 1.6.7 advertises MCP 2024-11-05, which the pool cannot share), so
+pass `projectPath` explicitly in `codegraph_explore` calls. With the entry disabled, nothing starts
+until you connect it.
+
 ## Verification
 
 - Run `npm run typecheck` and `npm test` to validate the plugin.
