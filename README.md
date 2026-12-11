@@ -80,7 +80,7 @@ Before the first release:
 
 - Log in to npm with publish access to `@rozsazoltan`: `npm login`.
 - Log in to GitHub: `gh auth login`.
-- Remove the older standalone package once: `npm unpublish @rozsazoltan/opencode-shell --force`. This deletes every published version.
+- Remove the older standalone package once: `npm unpublish @rozsazoltan/opencode-shell --force`. This deletes every published version, and npm then blocks republishing that name for 24 hours, so wait before releasing `0.0.1`.
 
 ## Skills
 
