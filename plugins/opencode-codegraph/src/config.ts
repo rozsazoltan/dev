@@ -3,20 +3,14 @@
  * the plugin then fails open and the file tools keep working.
  */
 export interface CodegraphConfig {
-  /** Command prefix that runs the CodeGraph CLI; `init`/`serve --mcp` are appended. */
+  /** Command prefix that runs the CodeGraph CLI; `init` is appended. */
   command: string[]
-  /** MCP server entry name; the tools appear as `<serverName>_<tool>`. */
-  serverName: string
-  /** Tool-name prefix the verification hook reacts to. */
-  toolPrefix: string
-  /** Initialize a missing index on setup and before a CodeGraph tool call. */
+  /** Initialize a missing index on setup. */
   autoInit: boolean
   /** Keep one index per Git worktree and prepare new worktrees. */
   worktreeIsolation: boolean
   /** Pass `--local-only` to `codegraph init`, so the index never enters version control. */
   localOnly: boolean
-  /** Check the index before a CodeGraph tool call instead of trusting the setup check. */
-  verifyBeforeToolCall: boolean
   /** Hard limit for one `codegraph init`. */
   initTimeoutMs: number
   /** How long a positive index check is reused before a fresh stat. */
@@ -35,21 +29,14 @@ export function resolveConfig(raw: Record<string, unknown> | undefined): Codegra
     : []
   return {
     command: command.length > 0 ? command : [...DEFAULT_COMMAND],
-    serverName: name(options.serverName, "codegraph"),
-    toolPrefix: name(options.toolPrefix, "codegraph"),
     autoInit: options.autoInit !== false,
     worktreeIsolation: options.worktreeIsolation !== false,
     localOnly: options.localOnly !== false,
-    verifyBeforeToolCall: options.verifyBeforeToolCall !== false,
     initTimeoutMs: positive(options.initTimeoutMs, 600_000, 3_600_000, 1_000),
     statusTtlMs: positive(options.statusTtlMs, 30_000, 600_000, 1_000),
     failOpen: options.failOpen !== false,
     debug: options.debug === true,
   }
-}
-
-function name(value: unknown, fallback: string): string {
-  return typeof value === "string" && /^[A-Za-z0-9._-]+$/.test(value.trim()) ? value.trim() : fallback
 }
 
 function positive(value: unknown, fallback: number, maximum: number, minimum = 1): number {

@@ -29,8 +29,8 @@ export interface EnsureResult extends IndexState {
 }
 
 /**
- * CodeGraph's own data-directory rule, repeated here because the plugin must answer before the
- * MCP server starts. A project on a Windows drive opened from WSL gets a private `.codegraph-wsl`
+ * CodeGraph's own data-directory rule, repeated here so the plugin can locate the index to initialize.
+ * A project on a Windows drive opened from WSL gets a private `.codegraph-wsl`
  * index: Windows CodeGraph opens `.codegraph` in the same tree, and SQLite locking does not hold
  * across the 9p/DrvFs bridge. An index that already exists under either name is kept as it is.
  */
