@@ -38,9 +38,10 @@ export function resolveTool(tool: string, env: Environment = process.env): Promi
 
 /**
  * OpenCode-only PATH preparation: the server process inherits the user PATH,
- * where git and RTK may resolve to mise shims. Prepend the real binaries so
- * snapshots and shell hooks do not spawn a console window through the shim.
- * Only this process environment is changed; the machine PATH stays untouched.
+ * where git, RTK and node may resolve to mise shims. Prepend the real binaries
+ * so snapshots, shell hooks and plugin subprocesses do not spawn a console
+ * window through the shim. Only this process environment is changed; the
+ * machine PATH stays untouched.
  */
 export async function prepareServerPath(env: Environment, platform = process.platform, resolve: ToolResolver = (tool) => resolveTool(tool, env)): Promise<boolean> {
   if (platform !== "win32") return false
@@ -48,7 +49,7 @@ export async function prepareServerPath(env: Environment, platform = process.pla
   if (!key) return false
   const current = env[key] ?? ""
   if (!SHIM.test(current)) return false
-  const resolved = (await Promise.all(["git", "rtk"].map((tool) => resolve(tool))))
+  const resolved = (await Promise.all(["git", "rtk", "node"].map((tool) => resolve(tool))))
     .filter((path): path is string => Boolean(path && win32.isAbsolute(path) && !SHIM.test(path)))
   if (!resolved.length) return false
   env[key] = prependToolDirs(current, resolved)

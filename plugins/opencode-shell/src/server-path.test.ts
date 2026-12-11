@@ -4,6 +4,7 @@ import { prepareServerPath, prependToolDirs } from "./server-path"
 const shimPath = "C:\\Windows;C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps;D:\\program\\mise\\shims;C:\\Tail"
 const git = "D:\\program\\mise\\data\\installs\\git\\latest\\cmd\\git.exe"
 const rtk = "D:\\program\\mise\\data\\installs\\rtk\\latest\\rtk.exe"
+const node = "D:\\program\\mise\\data\\installs\\node\\26.14.0\\node.exe"
 
 function resolver(paths: Record<string, string | undefined>) {
   return async (tool: string) => paths[tool]
@@ -11,8 +12,8 @@ function resolver(paths: Record<string, string | undefined>) {
 
 describe("prependToolDirs", () => {
   it("puts resolved tool directories before the inherited PATH", () => {
-    expect(prependToolDirs(shimPath, [git, rtk])).toBe(
-      "D:\\program\\mise\\data\\installs\\git\\latest\\cmd;D:\\program\\mise\\data\\installs\\rtk\\latest;C:\\Windows;C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps;D:\\program\\mise\\shims;C:\\Tail",
+    expect(prependToolDirs(shimPath, [git, rtk, node])).toBe(
+      "D:\\program\\mise\\data\\installs\\git\\latest\\cmd;D:\\program\\mise\\data\\installs\\rtk\\latest;D:\\program\\mise\\data\\installs\\node\\26.14.0;C:\\Windows;C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps;D:\\program\\mise\\shims;C:\\Tail",
     )
   })
 
@@ -26,8 +27,8 @@ describe("prependToolDirs", () => {
 describe("prepareServerPath", () => {
   it("prepends the real tools and keeps the shims for everything else", async () => {
     const env = { Path: shimPath }
-    expect(await prepareServerPath(env, "win32", resolver({ git, rtk }))).toBe(true)
-    expect(env.Path.startsWith("D:\\program\\mise\\data\\installs\\git\\latest\\cmd;D:\\program\\mise\\data\\installs\\rtk\\latest;")).toBe(true)
+    expect(await prepareServerPath(env, "win32", resolver({ git, rtk, node }))).toBe(true)
+    expect(env.Path.startsWith("D:\\program\\mise\\data\\installs\\git\\latest\\cmd;D:\\program\\mise\\data\\installs\\rtk\\latest;D:\\program\\mise\\data\\installs\\node\\26.14.0;")).toBe(true)
     expect(env.Path).toContain("D:\\program\\mise\\shims")
   })
 

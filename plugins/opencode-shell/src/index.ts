@@ -145,7 +145,7 @@ export async function setup(ctx: Context, id = "opencode-shell"): Promise<void> 
       `${id} ${manifest.version}; OpenCode ${ctx.app.version}`,
       `Debug logging: ${debug ? "enabled" : "disabled"}; shell hook: registered`,
       "Diagnostic environment: cwd-specific mise env applied to the OpenCode server environment at the plugin location; not the actual shell event environment.",
-      `Server PATH: ${serverPathPrepared ? "prepared (real git and RTK ahead of the mise shims)" : "unchanged"}`,
+      `Server PATH: ${serverPathPrepared ? "prepared (real git, RTK and node ahead of the mise shims)" : "unchanged"}`,
       `mise environment: ${managed.status}; mise: ${mise}; rtk: ${rtk}`,
       hookSummary(snapshot),
       "Diagnostic location and shell-event cwd or inherited environment may differ. The last hook is instance-wide, not session-specific.",
