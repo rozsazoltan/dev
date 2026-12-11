@@ -1,6 +1,6 @@
 {
   "name": "@rozsazoltan/opencode-orchestration-core",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "OpenCode V2 plugin that enforces deterministic orchestration rules: prompt registry, memory policy, context budget, planning and delegation status.",
   "type": "module",
   "exports": {
@@ -34,5 +34,11 @@
     "hindsight",
     "orchestration",
     "memory"
-  ]
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
+    "directory": "plugins/orchestration-core"
+  }
 }

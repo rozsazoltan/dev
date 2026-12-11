@@ -58,6 +58,30 @@ To get the Desktop CLI in PowerShell, dot-source [`scripts/opencode-desktop.ps1`
 - [`@rozsazoltan/opencode-plugin-doctor`](plugins/plugin-doctor/README.md)
 - [`@rozsazoltan/opencode-shell`](plugins/opencode-shell/README.md)
 
+## Releases
+
+All plugins share one version and are released together from `master`. Run the release script with a clean working tree:
+
+```sh
+node scripts/release.mjs
+```
+
+It asks for `patch`, `minor`, `major` or `current`, then:
+
+1. Runs every plugin's tests and typecheck.
+2. Writes the new version to every `plugins/*/package.json` and its `package-lock.json`.
+3. Commits `chore(release): vX.Y.Z`, tags it and pushes both.
+4. Publishes every package version that is missing from npm.
+5. Creates one GitHub release for the tag with the package table.
+
+`current` keeps the current version. Use it for the first `0.0.1` release or to resume a publish that stopped halfway; already published package versions are skipped.
+
+Before the first release:
+
+- Log in to npm with publish access to `@rozsazoltan`: `npm login`.
+- Log in to GitHub: `gh auth login`.
+- Remove the older standalone package once: `npm unpublish @rozsazoltan/opencode-shell --force`. This deletes every published version, and npm then blocks republishing that name for 24 hours, so wait before releasing `0.0.1`.
+
 ## Skills
 
 Install the global preset once per user:
