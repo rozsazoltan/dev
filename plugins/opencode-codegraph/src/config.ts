@@ -20,15 +20,13 @@ export interface CodegraphConfig {
   debug: boolean
 }
 
-const DEFAULT_COMMAND = ["npx", "-y", "@colbymchenry/codegraph"]
-
 export function resolveConfig(raw: Record<string, unknown> | undefined): CodegraphConfig {
   const options = raw ?? {}
   const command = Array.isArray(options.command)
     ? options.command.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())
     : []
   return {
-    command: command.length > 0 ? command : [...DEFAULT_COMMAND],
+    command,
     autoInit: options.autoInit !== false,
     worktreeIsolation: options.worktreeIsolation !== false,
     localOnly: options.localOnly !== false,

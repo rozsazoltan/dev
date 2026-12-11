@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import type { CodegraphConfig } from "./config.ts"
+import { findCodegraph } from "./command.ts"
 import { runCommand, type CommandResult, type RunOptions } from "./process.ts"
 
 export const DATABASE_FILE = "codegraph.db"
@@ -103,9 +104,11 @@ export class IndexManager {
   }
 
   async #initialize(root: string, signal?: AbortSignal): Promise<EnsureResult> {
-    const command = [...this.#config.command, "init", root]
-    if (this.#config.localOnly) command.push("--local-only")
     try {
+      const prefix = this.#config.command.length ? this.#config.command : findCodegraph(this.#deps.env)
+      if (!prefix.length) throw new Error("CodeGraph not found; install it on PATH or set options.command")
+      const command = [...prefix, "init", root]
+      if (this.#config.localOnly) command.push("--local-only")
       const result = await this.#runner(command, { cwd: root, timeoutMs: this.#config.initTimeoutMs, signal })
       const after = this.state(root, true)
       if (result.code !== 0) {

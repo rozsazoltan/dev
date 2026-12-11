@@ -43,11 +43,11 @@ test("ensure initializes a missing index once and reports it ready", async () =>
     store.add(join(root, ".codegraph", "codegraph.db"))
     return { code: 0, output: "indexed" }
   }
-  const manager = new IndexManager(resolveConfig(undefined), runner, { env: {}, exists: store.exists })
+  const manager = new IndexManager(resolveConfig({ command: ["codegraph"] }), runner, { env: {}, exists: store.exists })
   const result = await manager.ensure(root)
   assert.equal(result.initialized, true)
   assert.equal(result.created, true)
-  assert.deepEqual(calls, [["npx", "-y", "@colbymchenry/codegraph", "init", root, "--local-only"]])
+  assert.deepEqual(calls, [["codegraph", "init", root, "--local-only"]])
 })
 
 test("a present index is never re-initialized", async () => {
@@ -69,7 +69,7 @@ test("concurrent ensure calls share one initialization", async () => {
     store.add(join(root, ".codegraph", "codegraph.db"))
     return { code: 0, output: "" }
   }
-  const manager = new IndexManager(resolveConfig(undefined), runner, { env: {}, exists: store.exists })
+  const manager = new IndexManager(resolveConfig({ command: ["codegraph"] }), runner, { env: {}, exists: store.exists })
   const [first, second] = await Promise.all([manager.ensure(root), manager.ensure(root)])
   assert.equal(calls, 1)
   assert.equal(first.initialized, true)
@@ -78,7 +78,7 @@ test("concurrent ensure calls share one initialization", async () => {
 
 test("a failed initialization keeps the index unavailable and explains why", async () => {
   const store = files()
-  const manager = new IndexManager(resolveConfig(undefined), async () => ({ code: 2, output: "boom\nno such file" }), { env: {}, exists: store.exists })
+  const manager = new IndexManager(resolveConfig({ command: ["codegraph"] }), async () => ({ code: 2, output: "boom\nno such file" }), { env: {}, exists: store.exists })
   const result = await manager.ensure(root)
   assert.equal(result.initialized, false)
   assert.match(result.error, /exited 2: boom \| no such file/)
@@ -86,12 +86,17 @@ test("a failed initialization keeps the index unavailable and explains why", asy
 
 test("a thrown runner error is reported instead of escaping", async () => {
   const store = files()
-  const manager = new IndexManager(resolveConfig(undefined), async () => {
+  const manager = new IndexManager(resolveConfig({ command: ["codegraph"] }), async () => {
     throw new Error("CodeGraph command timed out after 1 ms")
   }, { env: {}, exists: store.exists })
   const result = await manager.ensure(root)
   assert.equal(result.initialized, false)
   assert.match(result.error, /timed out/)
+})
+
+test("missing CodeGraph reports an error without starting a process", async () => {
+  const manager = new IndexManager(resolveConfig(), assert.fail, { env: { npm_config_cache: "relative" }, exists: () => false })
+  assert.match((await manager.ensure(root)).error, /CodeGraph not found/)
 })
 
 test("autoInit off leaves a missing index alone", async () => {
