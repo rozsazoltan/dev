@@ -6,7 +6,7 @@ import type { ShellCreateBefore } from "@opencode/plugin/promise/shell"
 import type { Context } from "@opencode/plugin/promise/plugin"
 import { hookSummary, observe, probeFailure, versionProbe, type Observe, type Outcome, type ProbeFailure } from "./diagnostics"
 import manifest from "../package.json"
-import { applyEnvironment, managedEnvironment, type Environment } from "./environment"
+import { managedEnvironment, setupServerEnvironment, type Environment } from "./environment"
 import { formatInventory, InventoryCache } from "./inventory"
 
 type ProbeResult<T> = { status: "ok"; value: T } | { status: ProbeFailure }
@@ -100,10 +100,7 @@ export async function previewRewrite(command: string, shell: string, cwd: string
 
 export async function setup(ctx: Context, id = "opencode-shell"): Promise<void> {
   const debug = ctx.options.debug === true
-  const serverEnvironment = ctx.options.serverEnvironment === false
-    ? undefined
-    : await managedEnvironment(ctx.location.directory, process.env)
-  if (serverEnvironment?.status === "applied") applyEnvironment(process.env, serverEnvironment.env)
+  const serverStatus = await setupServerEnvironment(ctx.location.directory, ctx.options.serverEnvironment !== false)
   // The host scanner supplies command resources, not a complete shell AST.
   // Escalate identifiable installations only; never relax existing permissions.
   await ctx.permission.hook("evaluate", (event) => {
@@ -137,7 +134,7 @@ export async function setup(ctx: Context, id = "opencode-shell"): Promise<void> 
       await augment(event, (outcome) => { outcomes.push(outcome); log(outcome) })
     } finally { last = outcomes }
   })
-  log({ stage: "server-environment", result: serverEnvironment?.status ?? "disabled" })
+  log({ stage: "server-environment", result: serverStatus })
   log({ stage: "setup", result: "hook_registered", opencodeVersion: ctx.app.version })
   const report = async (): Promise<string> => {
     const snapshot = last.slice()
@@ -147,7 +144,7 @@ export async function setup(ctx: Context, id = "opencode-shell"): Promise<void> 
       `${id} ${manifest.version}; OpenCode ${ctx.app.version}`,
       `Debug logging: ${debug ? "enabled" : "disabled"}; shell hook: registered`,
       "Diagnostic environment: cwd-specific mise env resolved at the plugin location for probes only; not the actual shell event environment.",
-      `Server environment: ${serverEnvironment ? serverEnvironment.status : "disabled"}`,
+      `Server environment: ${serverStatus}`,
       `mise environment: ${managed.status}; mise: ${mise}; rtk: ${rtk}`,
       hookSummary(snapshot),
       "Diagnostic location and shell-event cwd or inherited environment may differ. The last hook is instance-wide, not session-specific.",

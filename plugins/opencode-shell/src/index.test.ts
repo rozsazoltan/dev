@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ShellCreateBefore } from "@opencode/plugin/promise/shell"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 
@@ -48,6 +48,10 @@ describe("managed environment resolution", () => {
 
   it("merges Windows Path overrides without duplicate case variants", () => {
     expect(mergeEnvironment({ Path: "old", PATH: "duplicate", KEEP: "yes" }, { PATH: "managed", keep: "updated" }, true)).toEqual({ PATH: "managed", keep: "updated" })
+  })
+
+  it("preserves distinct case-sensitive names outside Windows", () => {
+    expect(mergeEnvironment({ Path: "old" }, { PATH: "managed" }, false)).toEqual({ Path: "old", PATH: "managed" })
   })
 
   it("applies a managed environment in place without duplicate case variants", () => {
@@ -114,28 +118,36 @@ describe("server environment", () => {
     for (const key of Object.keys(process.env)) delete process.env[key]
     Object.assign(process.env, original)
   }
-  beforeEach(restore)
+  afterEach(restore)
 
   it("applies the mise environment at setup by default", async () => {
-    calls.run.mockImplementation((_file, _args, _options, callback) => {
-      callback(null, JSON.stringify({ PATH: "/managed", MISE_SERVER: "1" }))
-      return { stdin: { on: vi.fn(), end: vi.fn() } }
-    })
-    const fixture = context(false, {}, true)
+    outputs('{"PATH":"/managed","MISE_SERVER":"1"}')
+    const fixture = context({})
     await plugin.setup(fixture.ctx)
     expect(process.env.PATH).toBe("/managed")
     expect(process.env.MISE_SERVER).toBe("1")
+    expect((await fixture.tool().execute()).content).toContain("Server environment: applied")
   })
 
   it("does not apply the mise environment when explicitly disabled", async () => {
-    const fixture = context(false, { serverEnvironment: false })
+    const fixture = context({ serverEnvironment: false })
     await plugin.setup(fixture.ctx)
     expect(process.env).toEqual(original)
     expect(calls.run).not.toHaveBeenCalled()
   })
+
+  it("keeps the server environment intact when mise returns invalid JSON", async () => {
+    outputs("not JSON")
+    const fixture = context({})
+    await plugin.setup(fixture.ctx)
+    expect(calls.run).toHaveBeenCalledTimes(1)
+    expect(process.env).toEqual(original)
+    outputs("{}")
+    expect((await fixture.tool().execute()).content).toContain("Server environment: invalid_environment")
+  })
 })
 
-function context(debug: unknown = false, extra: Record<string, unknown> = {}, applyServerEnvironment = false) {
+function context(options: Record<string, unknown> = { serverEnvironment: false }) {
   let hook: (event: ShellCreateBefore) => Promise<void>
   let permissionHook: (event: PermissionEvaluation) => void
   let contextHook: (event: { system: { type: string; text: string }[] }) => void | Promise<void>
@@ -143,7 +155,6 @@ function context(debug: unknown = false, extra: Record<string, unknown> = {}, ap
   const synthetic = vi.fn()
   const prompt = vi.fn()
   const tools: { name: string; input: unknown; options: unknown; execute(input?: unknown): Promise<{ content: string }> }[] = []
-  const options = applyServerEnvironment ? { debug, ...extra } : { debug, serverEnvironment: false, ...extra }
   const ctx = {
     options, app: { version: "2.0.21" }, location: { directory: "/private-project" },
     shell: { hook: vi.fn((_name, callback) => { hook = callback }) },
@@ -383,6 +394,7 @@ describe("privacy-safe diagnostics", () => {
     expect(fixture.prompt).not.toHaveBeenCalled()
     expect(content).toContain(entry.id)
     expect(content).toContain("rtk: not_found")
+    expect(content).toContain("Server environment: disabled")
     expect(content).toContain("after mise: available")
     expect(content).toContain("rewrite=applied; rewrite exit=3")
     expect(content).toContain("Command execution and RTK gain/tracking: not_measured")
@@ -498,7 +510,7 @@ describe("privacy-safe diagnostics", () => {
     ["pwsh", "git status | more", "complex_powershell"],
   ])("logs the fixed skip reason for %s", async (shell, command, reason) => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {})
-    const fixture = context(true)
+    const fixture = context({ debug: true, serverEnvironment: false })
     await plugin.setup(fixture.ctx)
     outputs()
     await fixture.hook()(event(command, shell))
@@ -528,7 +540,7 @@ describe("privacy-safe diagnostics", () => {
 
   it("logs only safe reasons and retains only sanitized hook outcomes", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {})
-    const fixture = context(true)
+    const fixture = context({ debug: true, serverEnvironment: false })
     await plugin.setup(fixture.ctx)
     outputs('{"SECRET":"env-secret","PATH":"/secret-path"}', { code: 2, stdout: "stdout-secret" })
     const input = event("command-secret")
@@ -551,7 +563,7 @@ describe("privacy-safe diagnostics", () => {
   })
 
   it("reports empty exit-code-2 deferral without exposing output", async () => {
-    const fixture = context(true)
+    const fixture = context({ debug: true, serverEnvironment: false })
     const log = vi.spyOn(console, "info").mockImplementation(() => {})
     await plugin.setup(fixture.ctx)
     outputs("{}", { code: 2, stdout: "" })
@@ -565,7 +577,7 @@ describe("privacy-safe diagnostics", () => {
 
   it("ignores logger failures without changing deny or rewrite semantics", async () => {
     vi.spyOn(console, "info").mockImplementation(() => { throw new Error("logger-secret") })
-    const fixture = context(true)
+    const fixture = context({ debug: true, serverEnvironment: false })
     await plugin.setup(fixture.ctx)
     for (const code of [0, 1, 2, 3]) {
       outputs(undefined, { code, stdout: "git status --short" })
@@ -577,7 +589,7 @@ describe("privacy-safe diagnostics", () => {
   })
 
   it("reports fixed managed-environment failures and no hook observation", async () => {
-    const fixture = context("true")
+    const fixture = context({ debug: "true", serverEnvironment: false })
     const log = vi.spyOn(console, "info").mockImplementation(() => {})
     await devPlugin.setup(fixture.ctx)
     calls.run.mockImplementation((file, args, _options, callback) => {

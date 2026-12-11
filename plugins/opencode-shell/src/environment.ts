@@ -10,11 +10,15 @@ export type Environment = Record<string, string | undefined>
 // Windows environment names are case-insensitive; never leave Path and PATH
 // competing for Node's case-insensitive child-process lookup.
 export function mergeEnvironment(base: Environment, additions: Environment, windows = process.platform === "win32"): Environment {
+  if (!windows) return { ...base, ...additions }
+
   const result: Environment = {}
+  const names = new Map<string, string>()
   for (const [key, value] of [...Object.entries(base), ...Object.entries(additions)]) {
-    if (windows) for (const existing of Object.keys(result)) {
-      if (existing.toLowerCase() === key.toLowerCase()) delete result[existing]
-    }
+    const name = key.toLowerCase()
+    const previous = names.get(name)
+    if (previous !== undefined) delete result[previous]
+    names.set(name, key)
     result[key] = value
   }
   return result
@@ -25,6 +29,13 @@ export function applyEnvironment(target: Environment, managed: Environment, wind
   const keys = new Set(Object.keys(managed).map((key) => windows ? key.toLowerCase() : key))
   for (const key of Object.keys(target)) if (keys.has(windows ? key.toLowerCase() : key)) delete target[key]
   for (const [key, value] of Object.entries(managed)) if (value !== undefined) target[key] = value
+}
+
+export async function setupServerEnvironment(cwd: string, enabled: boolean) {
+  if (!enabled) return "disabled"
+  const managed = await managedEnvironment(cwd, process.env)
+  if (managed.status === "applied") applyEnvironment(process.env, managed.env)
+  return managed.status
 }
 
 export async function managedEnvironment(cwd: string, inherited: Environment): Promise<{
