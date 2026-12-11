@@ -25,11 +25,20 @@ export default Plugin.define({
     const manager = new IndexManager(config)
     const abort = new AbortController()
 
-    const result = await manager.ensure(projectRoot, { signal: abort.signal })
-    log(config, `index ${result.initialized ? "ready" : "unavailable"} for ${projectRoot}${result.error ? `: ${result.error}` : ""}`)
-    if (!result.initialized && !config.failOpen) {
-      abort.abort()
-      throw new Error(`CodeGraph index is not ready for ${projectRoot}: ${result.error ?? "the database is missing"}`)
+    const initialization = manager.ensure(projectRoot, { signal: abort.signal }).then((result) => {
+      log(config, `index ${result.initialized ? "ready" : "unavailable"} for ${projectRoot}${result.error ? `: ${result.error}` : ""}`)
+      return result
+    })
+    if (config.failOpen) {
+      void initialization.catch((error: unknown) => {
+        if (!abort.signal.aborted) log(config, `index unavailable for ${projectRoot}: ${String(error)}`)
+      })
+    } else {
+      const result = await initialization
+      if (!result.initialized) {
+        abort.abort()
+        throw new Error(`CodeGraph index is not ready for ${projectRoot}: ${result.error ?? "the database is missing"}`)
+      }
     }
 
     if (config.worktreeIsolation) {

@@ -7,13 +7,18 @@ reported worktrees. MCP registration and server lifecycle belong to OpenCode con
 
 ## Install
 
+Install CodeGraph first and verify `codegraph --version` in the same environment that runs the
+OpenCode server. The examples below assume that `codegraph` is on that server's `PATH` and can
+be started without a shell. Otherwise, use an absolute path to the executable or the Node
+command prefix described below.
+
 ```jsonc
 {
   "plugins": [
     {
       "package": "github:rozsazoltan/dev#master::path:plugins/opencode-codegraph",
       "options": {
-        "command": ["{env:CODEGRAPH_NODE}", "-e", "require(require('os').homedir()+'/.config/opencode/codegraph-launch.js')"],
+        "command": ["codegraph"],
         "autoInit": true,
         "worktreeIsolation": true,
         "localOnly": true,
@@ -44,7 +49,8 @@ reported worktrees. MCP registration and server lifecycle belong to OpenCode con
 2. **Worktrees** — `worktree.updated` carries no path, so the plugin re-lists the project's
    worktrees through `ctx.worktree.list` and prepares each one.
 Every directory has at most one initialization in flight, and a present index is never rebuilt.
-With `failOpen: false`, setup fails if initialization fails; otherwise setup continues.
+With `failOpen: true` (the default), indexing runs in the background without blocking plugin
+setup. With `failOpen: false`, setup waits and fails if the index is not ready.
 
 ## Where the index lives
 
@@ -70,13 +76,7 @@ disabled; connect it from `/mcps` only when you need `codegraph_explore`.
     "servers": {
       "codegraph": {
         "type": "local",
-        "command": [
-          "{env:CODEGRAPH_NODE}",
-          "-e",
-          "require(require('os').homedir()+'/.config/opencode/codegraph-launch.js')",
-          "serve",
-          "--mcp"
-        ],
+        "command": ["codegraph", "serve", "--mcp"],
         "cwd": "~",
         "disabled": true
       }
@@ -96,9 +96,11 @@ until you connect it.
 
 ## Windows console windows
 
-The plugin runs only `codegraph init`; it does not start or configure an MCP server. This command uses
-a real Node executable and the existing `codegraph-launch.js` script to avoid Windows package-runner
-shims. The wrapper is machine-local, not bundled, and installs no dependencies automatically.
+If `codegraph` resolves to an npm `.cmd` shim on Windows, use the absolute paths to a supported
+`node.exe` and the installed CodeGraph JavaScript CLI entry point as the first two elements of
+`options.command`. Verify these paths by running the same pair with `--version`. In the MCP
+configuration, use the same pair followed by `"serve", "--mcp"`. Neither example needs `npx`
+or a machine-local launcher script.
 
 ## Limitations
 

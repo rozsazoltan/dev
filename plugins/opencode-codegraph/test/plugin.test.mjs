@@ -24,7 +24,7 @@ test("setup initializes ctx.location.directory without MCP or tool APIs", async 
   mkdirSync(canonical)
   try {
     const cleanup = await plugin.setup({
-      options: { command: command(createIndexScript()), worktreeIsolation: false },
+      options: { command: command(createIndexScript()), failOpen: false, worktreeIsolation: false },
       location: { directory: root, project: { canonical } },
     })
     assert.equal(typeof cleanup, "function")
@@ -32,6 +32,32 @@ test("setup initializes ctx.location.directory without MCP or tool APIs", async 
     assert.equal(requireIndex(canonical), false)
     cleanup()
   } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("fail-open setup returns while the indexer is still running", async () => {
+  const root = directory()
+  const release = join(root, "release-indexer")
+  const script = `const timer=setInterval(() => {
+    if (!require('node:fs').existsSync(${JSON.stringify(release)})) return
+    clearInterval(timer)
+    ${createIndexScript()}
+  }, 10)`
+  let cleanup
+  try {
+    cleanup = await plugin.setup({
+      options: { command: command(script), initTimeoutMs: 2000, worktreeIsolation: false },
+      location: { directory: root },
+    })
+    assert.equal(requireIndex(root), false)
+    writeFileSync(release, "")
+    for (let attempt = 0; attempt < 100 && !requireIndex(root); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(requireIndex(root), true)
+  } finally {
+    cleanup?.()
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -88,7 +114,7 @@ test("setup disposal aborts its controller", async () => {
   const root = directory()
   try {
     const cleanup = await plugin.setup({
-      options: { command: command(createIndexScript()), worktreeIsolation: false },
+      options: { command: command(createIndexScript()), failOpen: false, worktreeIsolation: false },
       location: { directory: root },
     })
     cleanup()
