@@ -20,6 +20,13 @@ export function mergeEnvironment(base: Environment, additions: Environment, wind
   return result
 }
 
+/** Apply a managed environment in place, keeping Windows names case-insensitive. */
+export function applyEnvironment(target: Environment, managed: Environment, windows = process.platform === "win32"): void {
+  const keys = new Set(Object.keys(managed).map((key) => windows ? key.toLowerCase() : key))
+  for (const key of Object.keys(target)) if (keys.has(windows ? key.toLowerCase() : key)) delete target[key]
+  for (const [key, value] of Object.entries(managed)) if (value !== undefined) target[key] = value
+}
+
 export async function managedEnvironment(cwd: string, inherited: Environment): Promise<{
   env: Environment; mise: string; status: ProbeFailure | "applied" | "invalid_environment"
 }> {
