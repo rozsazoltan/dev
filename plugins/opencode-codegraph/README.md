@@ -7,25 +7,13 @@ reported worktrees. MCP registration and server lifecycle belong to OpenCode con
 
 ## Install
 
-Install CodeGraph first and verify `codegraph --version` in the same environment that runs the
-OpenCode server. The examples below assume that `codegraph` is on that server's `PATH` and can
-be started without a shell. Otherwise, use an absolute path to the executable or the Node
-command prefix described below.
+Install CodeGraph on each host and verify `codegraph --version` in the OpenCode server environment.
+Windows and WSL can share this configuration without sharing executables:
 
 ```jsonc
 {
   "plugins": [
-    {
-      "package": "github:rozsazoltan/dev#master::path:plugins/opencode-codegraph",
-      "options": {
-        "command": ["codegraph"],
-        "autoInit": true,
-        "worktreeIsolation": true,
-        "localOnly": true,
-        "failOpen": true,
-        "debug": false
-      }
-    }
+    "github:rozsazoltan/dev#master::path:plugins/opencode-codegraph"
   ]
 }
 ```
@@ -34,7 +22,7 @@ command prefix described below.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `command` | `["npx", "-y", "@colbymchenry/codegraph"]` | Command prefix for the CLI; `init` is appended |
+| `command` | Automatic | Optional CLI prefix, e.g. `["/opt/bin/codegraph"]`; `init` is appended |
 | `autoInit` | `true` | Initialize a missing index |
 | `worktreeIsolation` | `true` | Prepare every worktree the runtime reports |
 | `localOnly` | `true` | Pass `--local-only`, so the index stays out of version control |
@@ -94,13 +82,18 @@ until you connect it.
 
 - Run `npm run typecheck` and `npm test` to validate the plugin.
 
-## Windows console windows
+## CLI discovery
 
-If `codegraph` resolves to an npm `.cmd` shim on Windows, use the absolute paths to a supported
-`node.exe` and the installed CodeGraph JavaScript CLI entry point as the first two elements of
-`options.command`. Verify these paths by running the same pair with `--version`. In the MCP
-configuration, use the same pair followed by `"serve", "--mcp"`. Neither example needs `npx`
-or a machine-local launcher script.
+An explicit `options.command` takes priority. Otherwise the plugin checks absolute directories on
+the server's `PATH` for `codegraph` (`codegraph.exe` on Windows) or a global npm installation.
+It can also reuse the existing npm exec cache for the unversioned `@colbymchenry/codegraph`
+package. Cache layouts can change; prefer a PATH installation for long-term use.
+
+For npm installations the plugin runs the matching platform bundle's own Node and CLI directly.
+It does not run `npx`, install missing tools, or require mise, `CODEGRAPH_NODE`, or a launcher script.
+If discovery fails, indexing stays unavailable and setup continues by default.
+The separate MCP example requires a directly executable command; on Windows, replace a `.cmd`
+shim with `node.exe` and the CLI entry point followed by `"serve", "--mcp"`.
 
 ## Limitations
 
