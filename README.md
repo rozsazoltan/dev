@@ -82,7 +82,7 @@ apm install rozsazoltan/dev/presets/marketing --target opencode
 | Preset | Skills |
 | --- | --- |
 | `global` | `general` + `anti-slop` |
-| `general` | writing-for-agents, planning-with-files |
+| `general` | writing-for-agents, instruction-writing, planning-with-files |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
 | `vue` | `javascript` + Vue, Vue best practices |
