@@ -1,6 +1,6 @@
 {
   "name": "@rozsazoltan/opencode-session-retention",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "OpenCode V2 plugin that archives inactive sessions with a configurable, reversible retention policy.",
   "type": "module",
   "exports": {
@@ -31,5 +31,11 @@
     "session",
     "retention",
     "archive"
-  ]
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
+    "directory": "plugins/opencode-session-retention"
+  }
 }

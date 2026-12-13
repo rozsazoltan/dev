@@ -1,6 +1,6 @@
 {
   "name": "@rozsazoltan/opencode-instructions",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Merge explicit Markdown instruction sources into one OpenCode V2 system context block.",
   "type": "module",
   "exports": {
@@ -37,5 +37,11 @@
     "plugin",
     "instructions",
     "system-context"
-  ]
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
+    "directory": "plugins/opencode-instructions"
+  }
 }

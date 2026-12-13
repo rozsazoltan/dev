@@ -1,6 +1,6 @@
 {
   "name": "@rozsazoltan/opencode-plugin-doctor",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "OpenCode V2 plugin that reports which of our plugins are pinned, loaded and discoverable, from one /doctor command.",
   "type": "module",
   "exports": {
@@ -28,5 +28,11 @@
     "plugin",
     "diagnostics",
     "doctor"
-  ]
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
+    "directory": "plugins/plugin-doctor"
+  }
 }
