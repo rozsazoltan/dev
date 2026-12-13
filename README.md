@@ -1,13 +1,13 @@
 # dev
 
-My OpenCode setup and the APM skills I use: Windows desktop plus WSL, reviewed by hand before anything is applied.
+My OpenCode setup and the APM skills and commands I use: Windows desktop plus WSL, reviewed by hand before anything is applied.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `config/` | OpenCode settings, agents, plugins, prompts |
-| `presets/*/apm.yml` | Installable global and project skill sets |
+| `presets/*/apm.yml` | Installable global and project skill and command sets |
 | `.apm/` | Snapshots of user-level APM settings |
 | `scripts/` | Local helpers |
 | `.github/workflows/update-apm-skills.yml` | Manual APM update that opens a pull request |
@@ -58,7 +58,7 @@ To get the Desktop CLI in PowerShell, dot-source [`scripts/opencode-desktop.ps1`
 - [`@rozsazoltan/opencode-plugin-doctor`](plugins/plugin-doctor/README.md)
 - [`@rozsazoltan/opencode-shell`](plugins/opencode-shell/README.md)
 
-## Skills
+## Skills and commands
 
 Install the global preset once per user:
 
@@ -66,7 +66,7 @@ Install the global preset once per user:
 apm install rozsazoltan/dev/presets/global -g --target opencode
 ```
 
-The `-g` flag writes `~/.apm/apm.yml` and deploys the skills to `~/.config/opencode/skills/`.
+The `-g` flag writes `~/.apm/apm.yml`, deploys the skills to `~/.config/opencode/skills/`, and deploys the commands to `~/.config/opencode/commands/`.
 
 For a project, run this from the project root and take only what that project needs:
 
@@ -79,10 +79,10 @@ apm install rozsazoltan/dev/presets/tauri --target opencode
 apm install rozsazoltan/dev/presets/marketing --target opencode
 ```
 
-| Preset | Skills |
+| Preset | Contents |
 | --- | --- |
 | `global` | `general` + `anti-slop` |
-| `general` | writing-for-agents, instruction-writing, planning-with-files |
+| `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
 | `vue` | `javascript` + Vue, Vue best practices |
@@ -92,9 +92,11 @@ apm install rozsazoltan/dev/presets/marketing --target opencode
 | `oxc-migration` | migrate-oxlint, migrate-oxfmt, for migration work |
 | `marketing` | 20 marketing subagents from `rozsazoltan/primitives`: SEO, content, ecommerce, social media |
 
+The `general` preset also installs two commands. `/worktrees` adds the active worktrees to the VS Code workspace and removes clean worktrees whose pull request is merged or closed. Worktrees with uncommitted changes, an open PR, or no PR stay. `/teach-me` prints the worktree navigation, VS Code and testing help card without running anything.
+
 Presets stay self-contained, so dependencies may overlap. APM deduplicates them and pins the result in the consuming project's `apm.lock.yaml`. Updating a preset here does not update projects that already installed it; run `apm update` there.
 
-Neither the workflow nor this repository touches installed skills. Generated output such as `.agents/skills/` stays out of Git, and third-party skills keep their own licenses.
+Neither the workflow nor this repository touches installed skills and commands. Generated output such as `.agents/skills/` stays out of Git, and third-party skills keep their own licenses.
 
 ## Extra CLI tools
 
