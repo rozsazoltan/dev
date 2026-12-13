@@ -17,4 +17,4 @@
 - When the user asks how to test, name the exact branch or worktree, give the commands, and explain the reason in one short sentence.
 - The user's home base is the main worktree. The user switches to the test worktree with `gwt switch <branch>`; do not switch the main checkout for them.
 - The agent may run its own commands inside its worktree. Keep the user's session and main checkout unchanged.
-- For a command that must run against another worktree without entering it, use `git -C <worktree> ...` or a subshell such as `(cd <worktree> && ...)` in bash.
+- For a command that must run against another worktree without entering it, use `git -C <worktree> ...` or a subshell such as `(cd <worktree> && ...)` in bash. In PowerShell, use `Push-Location <worktree>; <command>; Pop-Location`.
