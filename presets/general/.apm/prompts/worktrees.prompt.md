@@ -37,6 +37,12 @@ Steps:
    - Windows: `code --add <path>`
    One command per path; skip the main worktree and anything already removed.
 8. Report added, kept, deleted, skipped, and failed counts. Answer in the user's language.
+9. Always print a short navigation block, including with `--dry-run`:
+   - `gwt switch` - interactive picker
+   - `gwt switch <branch>` - direct switch
+   - `gwt switch -` - previous worktree
+   - `gwt list` - list worktrees
+   Use `gwt`, not `git wt`; the Git subcommand cannot change the shell directory.
 
 Arguments:
 - `--yes`: skip the confirmation prompt.

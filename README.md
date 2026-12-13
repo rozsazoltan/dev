@@ -82,7 +82,7 @@ apm install rozsazoltan/dev/presets/marketing --target opencode
 | Preset | Contents |
 | --- | --- |
 | `global` | `general` + `anti-slop` |
-| `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` command |
+| `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
 | `vue` | `javascript` + Vue, Vue best practices |
@@ -92,7 +92,7 @@ apm install rozsazoltan/dev/presets/marketing --target opencode
 | `oxc-migration` | migrate-oxlint, migrate-oxfmt, for migration work |
 | `marketing` | 20 marketing subagents from `rozsazoltan/primitives`: SEO, content, ecommerce, social media |
 
-The `general` preset also installs the `/worktrees` command. It adds the active worktrees to the VS Code workspace and removes clean worktrees whose pull request is merged or closed. Worktrees with uncommitted changes, an open PR, or no PR stay.
+The `general` preset also installs two commands. `/worktrees` adds the active worktrees to the VS Code workspace and removes clean worktrees whose pull request is merged or closed. Worktrees with uncommitted changes, an open PR, or no PR stay. `/teach-me` prints the worktree navigation, VS Code and testing help card without running anything.
 
 Presets stay self-contained, so dependencies may overlap. APM deduplicates them and pins the result in the consuming project's `apm.lock.yaml`. Updating a preset here does not update projects that already installed it; run `apm update` there.
 
