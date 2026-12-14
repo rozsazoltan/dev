@@ -1,0 +1,10 @@
+name: dev-3d
+version: 1.0.0
+description: Three.js scenes, materials, lighting, cameras and procedural environment skills from MengTo.
+author: rozsazoltan
+targets:
+- opencode
+dependencies:
+  apm:
+  - rozsazoltan/primitives/skills/mengto-3d
+  mcp: []

@@ -1,0 +1,12 @@
+name: dev-design
+version: 1.0.0
+description: Web design, UI and SVG illustration skills from MengTo.
+author: rozsazoltan
+targets:
+- opencode
+dependencies:
+  apm:
+  - rozsazoltan/primitives/skills/mengto-web-design
+  - rozsazoltan/primitives/skills/mengto-ui
+  - rozsazoltan/primitives/skills/mengto-illustration
+  mcp: []
