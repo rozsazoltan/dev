@@ -1,11 +1,12 @@
 name: dev-general
 version: 1.0.0
-description: General instruction, writing and planning skills.
+description: General instruction, writing, planning and design skills.
 author: rozsazoltan
 targets:
 - opencode
 dependencies:
   apm:
+  - rozsazoltan/dev/presets/design
   - mattpocock/skills/skills/productivity/writing-for-agents
   - rozsazoltan/primitives/skills/instruction-writing
   - OthmanAdi/planning-with-files/skills/planning-with-files

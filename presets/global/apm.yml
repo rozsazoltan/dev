@@ -1,6 +1,6 @@
 name: dev-global
 version: 1.0.0
-description: General writing and planning skills plus anti-slop review skills.
+description: General writing, planning and design skills plus anti-slop review skills.
 author: rozsazoltan
 
 targets:

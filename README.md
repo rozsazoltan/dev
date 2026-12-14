@@ -86,7 +86,7 @@ apm install rozsazoltan/dev/presets/game --target opencode
 | Preset | Contents |
 | --- | --- |
 | `global` | `general` + `anti-slop` |
-| `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
+| `general` | `design` + writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
 | `vue` | `javascript` + Vue, Vue best practices |
