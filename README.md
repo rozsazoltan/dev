@@ -77,6 +77,10 @@ apm install rozsazoltan/dev/presets/laravel --target opencode
 apm install rozsazoltan/dev/presets/rust --target opencode
 apm install rozsazoltan/dev/presets/tauri --target opencode
 apm install rozsazoltan/dev/presets/marketing --target opencode
+apm install rozsazoltan/dev/presets/design --target opencode
+apm install rozsazoltan/dev/presets/video --target opencode
+apm install rozsazoltan/dev/presets/3d --target opencode
+apm install rozsazoltan/dev/presets/game --target opencode
 ```
 
 | Preset | Contents |
@@ -91,6 +95,10 @@ apm install rozsazoltan/dev/presets/marketing --target opencode
 | `rust` / `tauri` | Apollo Rust best practices; no Cargo or Tauri skill picked yet |
 | `oxc-migration` | migrate-oxlint, migrate-oxfmt, for migration work |
 | `marketing` | 20 marketing subagents from `rozsazoltan/primitives`: SEO, content, ecommerce, social media |
+| `design` | MengTo web design, UI and SVG illustration skills from `rozsazoltan/primitives` |
+| `video` | MengTo video editing, procedural film and media skills from `rozsazoltan/primitives` |
+| `3d` | MengTo Three.js and 3D scene skills from `rozsazoltan/primitives` |
+| `game` | MengTo game development and combat skills from `rozsazoltan/primitives` |
 
 The `general` preset also installs two commands. `/worktrees` adds the active worktrees to the VS Code workspace and removes clean worktrees whose pull request is merged or closed. Worktrees with uncommitted changes, an open PR, or no PR stay. `/teach-me` prints the worktree navigation, VS Code and testing help card without running anything.
 

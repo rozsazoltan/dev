@@ -1,0 +1,12 @@
+name: dev-video
+version: 1.0.0
+description: Video editing, procedural film and media skills from MengTo.
+author: rozsazoltan
+targets:
+- opencode
+dependencies:
+  apm:
+  - rozsazoltan/primitives/skills/mengto-video-editing
+  - rozsazoltan/primitives/skills/mengto-procedural-film
+  - rozsazoltan/primitives/skills/mengto-media
+  mcp: []

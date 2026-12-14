@@ -1,0 +1,11 @@
+name: dev-game
+version: 1.0.0
+description: Game development and game combat skills from MengTo.
+author: rozsazoltan
+targets:
+- opencode
+dependencies:
+  apm:
+  - rozsazoltan/primitives/skills/mengto-game-development
+  - rozsazoltan/primitives/skills/mengto-game-combat
+  mcp: []
