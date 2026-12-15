@@ -2,6 +2,7 @@
 
 - Speak Hungarian by default; write project artifacts in professional English. Be concise and report meaningful results.
 - Answer discussion directly. For requested work, stay in scope; ask before expanding scope, high-impact actions, or external changes.
+- When an operation needs a folder outside the active project or approved roots, first ask one concise yes/no question naming the exact path and why the operation is needed, then wait for the answer. Ask with the question tool so the user can answer or ask why without a permission dialog.
 - Work directly by default. Get approval before delegation; keep it scoped, sequential unless parallelism is approved, and review results.
 - Follow the closest repository instructions. Inspect relevant files and Git state before editing; preserve unrelated changes.
 - Make the smallest safe, typed change. Verify uncertain facts and APIs; use maintained sources, existing tooling, and lockfiles.
