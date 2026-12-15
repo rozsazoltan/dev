@@ -28,14 +28,6 @@
     }
   },
 
-  "permissions": [
-    {
-      "action": "external_directory",
-      "resource": "*",
-      "effect": "allow"
-    }
-  ],
-
   "agent": {
     "command": {
       "description": "Executes explicit slash-command tasks only",
