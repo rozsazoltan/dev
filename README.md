@@ -48,6 +48,19 @@ To get the Desktop CLI in PowerShell, dot-source [`scripts/opencode-desktop.ps1`
 . 'C:\path\to\dev\scripts\opencode-desktop.ps1'
 ```
 
+## Worktrunk
+
+Worktrunk on Windows reads its user config from `%APPDATA%\worktrunk\config.toml`, not `%USERPROFILE%\.config\worktrunk\config.toml`. Keep the config at `%USERPROFILE%\.config\worktrunk\config.toml` and symlink the AppData path to it so the original file stays the single source:
+
+```powershell
+$config = Join-Path $HOME '.config\worktrunk\config.toml'
+$link = Join-Path $env:APPDATA 'worktrunk\config.toml'
+New-Item -ItemType Directory -Force -Path (Split-Path $link) | Out-Null
+cmd /c mklink "$link" "$config"
+```
+
+If the AppData file already exists, back it up and remove it before creating the link. Use `cmd /c mklink`; PowerShell `New-Item -ItemType SymbolicLink` still asks for elevation even when Developer Mode is enabled. Verify with `git-wt config show`: it should report `USER CONFIG @ ...AppData/Roaming/worktrunk/config.toml` with the configured `worktree-path`. Without the link, `git-wt switch --create` creates sibling worktrees next to the main checkout instead of the centralized worktree directory.
+
 ## Plugins
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
