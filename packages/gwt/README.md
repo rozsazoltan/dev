@@ -7,17 +7,17 @@ Cross-platform helper commands around [Worktrunk](https://worktrunk.dev) for the
 Requires Node.js 22+ and Worktrunk (`git-wt` on `PATH`).
 
 ```bash
-mise use -g npm:@rozsazoltan/gwt@latest
+mise use -g npm:@rozsazoltan/gwt@latest worktrunk@latest
 ```
 
-Or define a mise tool alias so the package is installed under the short name `gwt`:
+Or define a mise tool alias so the package is installed under the short name `gwt` together with Worktrunk:
 
 ```bash
 mise tool-alias set gwt npm:@rozsazoltan/gwt
-mise use -g gwt@latest
+mise use -g gwt@latest worktrunk@latest
 ```
 
-For a project `mise.toml`, declare the alias and tool together, then run `mise install`:
+For a project `mise.toml`, declare the alias and both tools together, then run `mise install` (on Windows, use the Worktrunk postinstall hook shown below):
 
 ```toml
 [tool_alias]
@@ -25,9 +25,10 @@ gwt = "npm:@rozsazoltan/gwt"
 
 [tools]
 gwt = "latest"
+worktrunk = { version = "latest", workflow = "release.yaml" }
 ```
 
-Or with npm:
+Or install the `gwt` CLI with npm (Worktrunk still needs to be installed separately):
 
 ```bash
 npm install -g @rozsazoltan/gwt
