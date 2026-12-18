@@ -10,6 +10,23 @@ Requires Node.js 22+ and Worktrunk (`git-wt` on `PATH`).
 mise use -g npm:@rozsazoltan/gwt@latest
 ```
 
+Or define a mise tool alias so the package is installed under the short name `gwt`:
+
+```bash
+mise tool-alias set gwt npm:@rozsazoltan/gwt
+mise use -g gwt@latest
+```
+
+For a project `mise.toml`, declare the alias and tool together, then run `mise install`:
+
+```toml
+[tool_alias]
+gwt = "npm:@rozsazoltan/gwt"
+
+[tools]
+gwt = "latest"
+```
+
 Or with npm:
 
 ```bash
