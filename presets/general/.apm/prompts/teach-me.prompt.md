@@ -21,6 +21,8 @@ Print the help card below. Do not inspect files, run commands, or ask questions.
 
 Use `gwt`, not `git wt`: the Git subcommand cannot change the shell directory. `gwt` is the WSL alias and the Windows PowerShell function for `git-wt`.
 
+Directory switching changes the current shell only when `gwt` resolves to Worktrunk's shell integration function/alias (`eval "$(command git-wt config shell init bash)"`, or the PowerShell equivalent). The standalone npm `gwt` CLI (`@rozsazoltan/gwt`) runs `git-wt` in a child process and cannot change the parent shell directory. After a switch, confirm `pwd` / `git rev-parse --show-toplevel`; if the shell stayed in the main checkout, use `(cd <worktree> && ...)` or `git -C <worktree> ...`, or `pnpm test` will test the wrong tree.
+
 ## Create and remove
 
 - `gwt switch --create <branch> --base origin/master` - create and switch to a new worktree
@@ -29,6 +31,7 @@ Use `gwt`, not `git wt`: the Git subcommand cannot change the shell directory. `
 
 ## VS Code
 
+- A VS Code window opened on the main checkout does not follow `gwt switch`/`cd` shell directory changes; its Explorer, search, Git panel and tasks stay on the main checkout.
 - Open the main checkout in one window.
 - `code --add <worktree-path>` - add the worktree to the active window
 - `code --remove <worktree-path>` - remove it
