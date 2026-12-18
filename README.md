@@ -8,6 +8,7 @@ My OpenCode setup and the APM skills and commands I use: Windows desktop plus WS
 | --- | --- |
 | `config/` | OpenCode settings, agents, plugins, prompts |
 | `presets/*/apm.yml` | Installable global and project skill and command sets |
+| `packages/` | Installable CLI command packages |
 | `.apm/` | Snapshots of user-level APM settings |
 | `scripts/` | Local helpers |
 | `.github/workflows/update-apm-skills.yml` | Manual APM update that opens a pull request |
@@ -57,6 +58,10 @@ To get the Desktop CLI in PowerShell, dot-source [`scripts/opencode-desktop.ps1`
 - [`@rozsazoltan/opencode-hindsight-memory-auditor`](plugins/hindsight-memory-auditor/README.md)
 - [`@rozsazoltan/opencode-plugin-doctor`](plugins/plugin-doctor/README.md)
 - [`@rozsazoltan/opencode-shell`](plugins/opencode-shell/README.md)
+
+## CLI packages
+
+- [`@rozsazoltan/gwt`](packages/gwt/README.md) — Worktrunk helper commands installed with mise.
 
 ## Skills and commands
 
