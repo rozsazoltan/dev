@@ -1,0 +1,8 @@
+id = "opencode-instructions"
+name = "Instructions"
+version = "0.1.0"
+contract = "1.20"
+description = "Choose which Markdown instruction files guide the current project."
+# 1.20 gates Server.RpcAsync behind server-write for installed plugins.
+capabilities = ["server-write"]
+entry = "init.js"

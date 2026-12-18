@@ -21,7 +21,7 @@ The **Project** and **Global** headings also have a plus button. Enter a name, a
 
 Files default to enabled. Disabled paths persist in server-side plugin storage under `instruction-toggles`; changing a switch does not edit the source file or `AGENTS.md`. Deleting a file removes it from that storage too. The dialog uses the active session's server and project location, including WSL and remote servers. It does not browse your desktop's filesystem.
 
-The GUI uses the `rozsazoltan.opencode-instructions` RPC: `list` returns files with their scope, existence and enabled state, plus the built-in master flag; `set({ path, enabled })` updates one file; `setBuiltin({ enabled })` updates the master flag; `create({ scope, name })` creates one file and returns its path; `remove({ path })` deletes a project or global file; `open({ path })` hands a file to the server's operating system default editor, or returns the Windows `\\wsl$\` path for the desktop app to open when the server runs in WSL without interop; `changed` notifies open dialogs to refresh.
+The GUI uses the `rozsazoltan.opencode-instructions` RPC: `list` returns files with their scope, existence and enabled state, plus the built-in master flag; `set({ path, enabled })` updates one file; `setBuiltin({ enabled })` updates the master flag; `create({ scope, name })` creates one file and returns its path; `remove({ path })` deletes a project or global file; `open({ path })` hands a file to the server's operating system default editor, or returns the Windows `\\wsl$\` path for the desktop app to open when the server runs in WSL without interop. The Rune GUI reloads after each mutation and session switch; `changed` remains available to other RPC clients.
 
 The plugin also registers the `/instructions` command. It asks the model to print the injected block verbatim in one fenced code block, from the `# Combined user instructions` heading through every `### Source N:` heading, followed by a `Sources:` line, so you can check what actually reached the context. A model can shorten that listing; the server-side merge is the exact source.
 
@@ -129,15 +129,12 @@ cd plugins/opencode-instructions
 npm install
 npm test
 npm run typecheck
-npm run build:gui
 opencode plugin list
 ```
 
 Unit tests run under Node.js 22+. Runtime needs the OpenCode version whose API exposes `@opencode/plugin` and `ctx.session.hook("context", ...)` (OpenCode V2).
 
-The GUI export loads `dist/gui-experimental.cjs`; rebuild it after changing GUI source. The generated bundle is included in the package so installation does not require a GUI build.
-
-Keep the script named `build:gui`: a generic `build` script triggers npm Git dependency preparation, which can fail when npm is launched through a compiled OpenCode executable.
+The GUI export loads `gui/plugin.toml` (OpenCode Rune/Psychoscript plugin format, contract 1.20) with `gui/init.js`; there is no GUI build step. The folder is included in the package as-is.
 
 Local checks do not verify remote Git-subdirectory loading or live OpenCode Desktop interaction.
 
