@@ -1,0 +1,34 @@
+{
+  "name": "@rozsazoltan/gwt",
+  "version": "0.0.1",
+  "description": "Cross-platform Worktrunk helper commands for the main-worktree workflow",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "gwt": "bin/gwt.mjs",
+    "gwtc": "bin/gwtc.mjs",
+    "gwtn": "bin/gwtn.mjs",
+    "gwtp": "bin/gwtp.mjs",
+    "gwtr": "bin/gwtr.mjs",
+    "gwtl": "bin/gwtl.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "worktrunk",
+    "worktree",
+    "mise",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
+    "directory": "packages/gwt"
+  }
+}
