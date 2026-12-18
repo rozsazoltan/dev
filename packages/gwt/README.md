@@ -7,10 +7,30 @@ Cross-platform helper commands around [Worktrunk](https://worktrunk.dev) for the
 Requires Node.js 22+ and Worktrunk (`git-wt` on `PATH`).
 
 ```bash
-mise use -g npm:@rozsazoltan/gwt@latest
+mise use -g npm:@rozsazoltan/gwt@latest worktrunk@latest
 ```
 
-Or with npm:
+Or define a mise tool alias so the package is installed under the short name `gwt` together with Worktrunk:
+
+```bash
+mise tool-alias set gwt npm:@rozsazoltan/gwt
+mise use -g gwt@latest worktrunk@latest
+```
+
+For a project `mise.toml`, declare the alias and both tools together, then run `mise install` (on Windows, use the Worktrunk postinstall hook shown below):
+
+```toml
+[tool_alias]
+gwt = "npm:@rozsazoltan/gwt"
+
+[tools]
+gwt = "latest"
+worktrunk = { version = "latest", workflow = "release.yaml" }
+# Windows: add postinstall = "git-wt config plugins opencode install --yes"
+# so the OpenCode Worktrunk plugin updates automatically on every upgrade.
+```
+
+Or install the `gwt` CLI with npm (Worktrunk still needs to be installed separately):
 
 ```bash
 npm install -g @rozsazoltan/gwt
@@ -30,7 +50,7 @@ WSL/Linux:
 worktrunk = { version = "latest", workflow = "release.yaml" }
 ```
 
-Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCode Worktrunk plugin installed on upgrade.
+Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCode Worktrunk plugin installed and updates it automatically on every Worktrunk upgrade.
 
 ## Commands
 
