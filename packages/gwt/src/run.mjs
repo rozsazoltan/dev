@@ -63,7 +63,7 @@ export async function runGitWt(args) {
 
     child.on('error', (error) => {
       if (error.code === 'ENOENT') {
-        console.error('gwt: Worktrunk (git-wt) not found on PATH.');
+        console.error(missingWorktrunkMessage());
       } else {
         console.error(`gwt: failed to run ${binary}: ${error.message}`);
       }
@@ -74,4 +74,18 @@ export async function runGitWt(args) {
       resolve(signal ? (signalExitCodes[signal] ?? 1) : (code ?? 1));
     });
   });
+}
+
+export function missingWorktrunkMessage(platform = process.platform) {
+  const windows = platform === 'win32';
+  const config = windows
+    ? 'worktrunk = { version = "latest", workflow = "release.yaml", postinstall = "git-wt config plugins opencode install --yes" }'
+    : 'worktrunk = { version = "latest", workflow = "release.yaml" }';
+
+  return [
+    'gwt: Worktrunk (git-wt) not found on PATH.',
+    `Add this to your mise config (${windows ? 'Windows' : 'WSL/Linux'}):`,
+    `  ${config}`,
+    'Then run: mise install worktrunk',
+  ].join('\n');
 }
