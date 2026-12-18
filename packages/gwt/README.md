@@ -59,7 +59,20 @@ If Worktrunk is older than the version reported by `mise latest worktrunk`, comm
 
 ## Publishing
 
-Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-gwt.yml` (leave environment empty).
+Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm with the GitHub Actions provider:
+
+- Organization or user: `rozsazoltan`
+- Repository: `dev`
+- Workflow filename: `publish-gwt.yml` (only the filename, not `.github/workflows/publish-gwt.yml`)
+- Environment name: leave empty
+- Allowed actions: enable `npm publish` (add `npm stage publish` too if you use staged publishing)
+
+Existing trusted publisher connections cannot be edited; delete the connection and create a new one if the workflow filename is wrong. A publish failing with `404 Not Found` usually means the trusted publisher connection is missing or does not match the workflow filename or allowed actions. With npm 11.15 or newer you can manage the connection from the CLI:
+
+```bash
+npm trust list @rozsazoltan/gwt
+npm trust github @rozsazoltan/gwt --repo rozsazoltan/dev --file publish-gwt.yml --allow-publish
+```
 
 Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps `packages/gwt/package.json`, commits `chore(gwt): release vX.Y.Z`, pushes the `gwt-vX.Y.Z` tag, and publishes to npm. Choose `current` to retry the version already in `packages/gwt/package.json`; an existing tag pointing to an older commit is moved to `HEAD`, and a tag already on `HEAD` is reused, so a failed publish does not bump the version again. Pushing a matching `gwt-vX.Y.Z` tag manually publishes without bumping the version.
 
