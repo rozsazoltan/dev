@@ -43,8 +43,6 @@ Run any command with `--help` (or `-h`) for its usage.
 
 Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-gwt.yml` (leave environment empty).
 
-1. Bump `version` in `packages/gwt/package.json`.
-2. Merge the change to `master`.
-3. Push a matching tag, e.g. `git tag gwt-v0.0.1 && git push origin gwt-v0.0.1`, or run the workflow manually from `master`.
+Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps `packages/gwt/package.json`, commits `chore(gwt): release vX.Y.Z`, pushes the `gwt-vX.Y.Z` tag, and publishes to npm. Pushing a matching `gwt-vX.Y.Z` tag manually publishes without bumping the version.
 
-The package must already exist on npm before trusted publishing can be configured; the very first release needs a manual `npm publish --access public` from `packages/gwt`.
+The workflow pushes the version commit to `master`, so the repository must allow `GITHUB_TOKEN` writes to `master` (no branch protection blocking the Actions bot).
