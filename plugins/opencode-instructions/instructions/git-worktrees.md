@@ -8,6 +8,7 @@
 - Get explicit approval before removing or overwriting worktrees, branches, or uncommitted changes.
 - Get explicit approval before `git-wt merge` or `git-wt remove`: `merge` squashes and removes the worktree; `remove` deletes the branch if merged.
 - Agents work in their own worktrees. The main worktree is the user's home base; leave it on its current branch.
+- If you believe you are in the wrong Git directory, stop and offer to switch to the correct one before continuing. A path containing a `.worktrees` segment followed by `<owner>/<repo>/<worktree>` is a linked worktree, not the main worktree. If the current session should use the main worktree, offer to switch to `<base>/<owner>/<repo>`, where `<base>` is the path before `.worktrees`. Derive `<base>` from the current path and do not hardcode `/github` or `D:\github` (WSL example: `/github/.worktrees/owner/repo/feature` -> `/github/owner/repo`; Windows example: `D:\github\.worktrees\owner\repo\feature` -> `D:\github\owner\repo`). Wait for confirmation before switching.
 - Keep each worktree on the host that created it; repair or move it only from that host.
 - Run `git-wt step relocate` with explicit branches after `--dry-run`; it can move the main worktree.
 
