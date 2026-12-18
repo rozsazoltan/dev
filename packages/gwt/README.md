@@ -18,8 +18,11 @@ npm install -g @rozsazoltan/gwt
 
 ## Commands
 
+Run any command with `--help` (or `-h`) for its usage.
+
 | Command | Runs | Purpose |
 | --- | --- | --- |
+| `gwt [args...]` | `git-wt [args...]` | Pass-through to Worktrunk. |
 | `gwtc [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --reuse-window .` | Open the selected worktree in the current VS Code window. |
 | `gwtn [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --new-window .` | Open the selected worktree in a new VS Code window. |
 | `gwtp [branch]` | `git-wt switch --no-cd -x git -- wt step promote` or `git-wt step promote <branch>` | Promote the picked or named branch into the main worktree. |
@@ -30,6 +33,8 @@ npm install -g @rozsazoltan/gwt
 
 `gwtp` requires both affected worktrees to be clean because `promote` swaps branches and gitignored files.
 
-## Not included
+## Directory switching
 
-`gwt` and `gwts` are intentionally not shipped as standalone commands: changing the parent shell's working directory requires Worktrunk's shell integration (`git-wt config shell init bash` or `powershell`). Use `git-wt switch <branch>` with that integration, or stay in the main worktree and switch branches with `gwtp`.
+`gwt` runs the Worktrunk binary as a standalone process, so `gwt switch <branch>` cannot change the parent shell's working directory; that requires Worktrunk's shell integration (`git-wt config shell init bash` or `powershell`). `gwt` still works for commands that do not need a directory change, such as `gwt list`, `gwt step promote`, or `gwt switch --no-cd`. Stay in the main worktree and switch branches with `gwtp`, or keep the Worktrunk shell integration if you need `switch` to enter a linked worktree.
+
+`gwts` is not shipped separately; use `gwt switch`.
