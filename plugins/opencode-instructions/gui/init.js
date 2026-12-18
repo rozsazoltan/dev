@@ -46,7 +46,7 @@ const SECTION_HEAD = Object.freeze({ w: "full", gap: 8, align: "center", justify
 const CARD_TEXT = Object.freeze({ gap: 2, grow: 1, minW: 0 });
 const ACTIONS = Object.freeze({ gap: 4, align: "center" });
 const LIST = Object.freeze({ w: "full", gap: 16 });
-const BODY = Object.freeze({ w: "full", grow: 1, minH: 0, px: 16, gap: 16 });
+const BODY = Object.freeze({ w: "full", grow: 1, minH: 0, px: 16, gap: 16, scrollY: true });
 const FOOTER = Object.freeze({ w: "full", px: 16, pb: 16, gap: 8, align: "center", justify: "end" });
 
 function messageOf(error) {
@@ -531,7 +531,7 @@ module.exports = plugin.defineWindow((ctx) => {
           files: files.filter((file) => file.scope === entry.scope),
         }),
       );
-      body.push(ui.col(LIST, { key: "list", scrollY: true }, listChildren));
+      body.push(ui.col(LIST, { key: "list" }, listChildren));
     }
     return body;
   }
@@ -542,7 +542,7 @@ module.exports = plugin.defineWindow((ctx) => {
       return [ui.text("Loading\u2026", NOTE, { key: "read-loading", role: "status" })];
     }
     return [
-      ui.col({ key: "preview", w: "full", grow: 1, minH: 0, scrollY: true }, [
+      ui.col({ key: "preview", w: "full" }, [
         ui.markdown({ key: "markdown", source: viewing.content, size: "normal" }),
       ]),
     ];
@@ -609,10 +609,12 @@ module.exports = plugin.defineWindow((ctx) => {
       if (session == null) return undefined;
       const version = session.serverId + ":" + session.id;
       return view.Memo("instructions-trigger", version, () =>
-        ui.button({
+        ui.iconButton({
           key: "instructions-trigger",
-          text: "Instructions",
-          variant: "outline",
+          icon: "open-file",
+          label: "Instructions",
+          help: "Instructions",
+          variant: "ghost",
           size: "small",
           onPress: openDialog,
         }),
