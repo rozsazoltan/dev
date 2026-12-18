@@ -61,6 +61,6 @@ If Worktrunk is older than the version reported by `mise latest worktrunk`, comm
 
 Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-gwt.yml` (leave environment empty).
 
-Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps `packages/gwt/package.json`, commits `chore(gwt): release vX.Y.Z`, pushes the `gwt-vX.Y.Z` tag, and publishes to npm. Pushing a matching `gwt-vX.Y.Z` tag manually publishes without bumping the version.
+Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps `packages/gwt/package.json`, commits `chore(gwt): release vX.Y.Z`, pushes the `gwt-vX.Y.Z` tag, and publishes to npm. Choose `current` to retry the version already in `packages/gwt/package.json`; an existing tag pointing to `HEAD` is reused, so a failed publish does not bump the version again. Pushing a matching `gwt-vX.Y.Z` tag manually publishes without bumping the version.
 
 The workflow pushes the version commit to `master`, so the repository must allow `GITHUB_TOKEN` writes to `master` (no branch protection blocking the Actions bot).
