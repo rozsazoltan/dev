@@ -59,7 +59,22 @@ test("Rune GUI manifest and entry register the dialog and session trigger", asyn
   assert.equal(slots.length, 1)
   assert.equal(slots[0].at, "session.header")
   const view = { Memo: (_key, _version, build) => build() }
-  assert.ok(dialogs[0].render(view))
-  assert.ok(slots[0].render(view, { sessionId: session.id }))
+  const dialog = dialogs[0].render(view)
+  const trigger = slots[0].render(view, { sessionId: session.id })
+  assert.equal(trigger.name, "iconButton")
+  assert.equal(trigger.args[0].icon, "open-file")
+  assert.equal(trigger.args[0].variant, "ghost")
+  assert.equal(trigger.args[0].label, "Instructions")
+  const nodes = []
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (!node || typeof node !== "object") return
+    if (typeof node.name === "string") nodes.push(node)
+    if (node.args) walk(node.args)
+  }
+  walk(dialog)
+  const scrolling = nodes.filter((node) => node.args?.[0]?.scrollY === true)
+  assert.equal(scrolling.length, 1)
+  assert.equal(scrolling[0].args[1].key, "body")
   await Promise.resolve()
 })
