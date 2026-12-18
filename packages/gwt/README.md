@@ -26,6 +26,8 @@ gwt = "npm:@rozsazoltan/gwt"
 [tools]
 gwt = "latest"
 worktrunk = { version = "latest", workflow = "release.yaml" }
+# Windows: add postinstall = "git-wt config plugins opencode install --yes"
+# so the OpenCode Worktrunk plugin updates automatically on every upgrade.
 ```
 
 Or install the `gwt` CLI with npm (Worktrunk still needs to be installed separately):
@@ -48,7 +50,7 @@ WSL/Linux:
 worktrunk = { version = "latest", workflow = "release.yaml" }
 ```
 
-Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCode Worktrunk plugin installed on upgrade.
+Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCode Worktrunk plugin installed and updates it automatically on every Worktrunk upgrade.
 
 ## Commands
 
