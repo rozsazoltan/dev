@@ -1,6 +1,6 @@
 {
   "name": "@rozsazoltan/gwt",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Cross-platform Worktrunk helper commands for the main-worktree workflow",
   "license": "MIT",
   "type": "module",
