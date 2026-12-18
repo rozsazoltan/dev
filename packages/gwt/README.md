@@ -38,3 +38,13 @@ Run any command with `--help` (or `-h`) for its usage.
 `gwt` runs the Worktrunk binary as a standalone process, so `gwt switch <branch>` cannot change the parent shell's working directory; that requires Worktrunk's shell integration (`git-wt config shell init bash` or `powershell`). `gwt` still works for commands that do not need a directory change, such as `gwt list`, `gwt step promote`, or `gwt switch --no-cd`. Stay in the main worktree and switch branches with `gwtp`, or keep the Worktrunk shell integration if you need `switch` to enter a linked worktree.
 
 `gwts` is not shipped separately; use `gwt switch`.
+
+## Publishing
+
+Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-gwt.yml` (leave environment empty).
+
+1. Bump `version` in `packages/gwt/package.json`.
+2. Merge the change to `master`.
+3. Push a matching tag, e.g. `git tag gwt-v0.1.0 && git push origin gwt-v0.1.0`, or run the workflow manually from `master`.
+
+The package must already exist on npm before trusted publishing can be configured; the very first release needs a manual `npm publish --access public` from `packages/gwt`.

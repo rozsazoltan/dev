@@ -1,0 +1,48 @@
+name: Publish @rozsazoltan/gwt
+
+on:
+  push:
+    tags:
+      - 'gwt-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-gwt
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish package to npm
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/gwt
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/gwt-v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#gwt-v}"
+          package_version="$(node -p "require('./package.json').version")"
+          if [ "$tag_version" != "$package_version" ]; then
+            echo "Tag gwt-v$tag_version does not match packages/gwt/package.json version $package_version" >&2
+            exit 1
+          fi
+
+      - name: Publish to npm
+        run: npm publish --access public --provenance
