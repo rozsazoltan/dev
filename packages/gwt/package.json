@@ -5,12 +5,12 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "gwt": "./bin/gwt.mjs",
-    "gwtc": "./bin/gwtc.mjs",
-    "gwtn": "./bin/gwtn.mjs",
-    "gwtp": "./bin/gwtp.mjs",
-    "gwtr": "./bin/gwtr.mjs",
-    "gwtl": "./bin/gwtl.mjs"
+    "gwt": "bin/gwt.mjs",
+    "gwtc": "bin/gwtc.mjs",
+    "gwtn": "bin/gwtn.mjs",
+    "gwtp": "bin/gwtp.mjs",
+    "gwtr": "bin/gwtr.mjs",
+    "gwtl": "bin/gwtl.mjs"
   },
   "files": [
     "bin",
@@ -28,7 +28,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/rozsazoltan/dev",
+    "url": "git+https://github.com/rozsazoltan/dev.git",
     "directory": "packages/gwt"
   }
 }
