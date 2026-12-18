@@ -5,8 +5,58 @@ const signalExitCodes = {
   SIGTERM: 143,
 };
 
-export function runGitWt(args) {
+function capture(binary, args) {
+  return new Promise((resolve) => {
+    const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    let output = '';
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+    });
+    child.once('error', () => resolve(null));
+    child.once('close', (code) => resolve(code === 0 ? output : null));
+  });
+}
+
+function parseVersion(text) {
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(text);
+  return match ? match.slice(1, 4).map(Number) : null;
+}
+
+function isNewer(latest, current) {
+  for (let i = 0; i < 3; i += 1) {
+    if (latest[i] !== current[i]) {
+      return latest[i] > current[i];
+    }
+  }
+  return false;
+}
+
+async function warnIfOutdated(binary) {
+  const installedOutput = await capture(binary, ['--version']);
+  if (!installedOutput) {
+    return;
+  }
+
+  const latestOutput = await capture('mise', ['latest', 'worktrunk']);
+  const installed = parseVersion(installedOutput);
+  const latest = parseVersion(latestOutput ?? '');
+  if (!installed || !latest || !isNewer(latest, installed)) {
+    return;
+  }
+
+  console.error(
+    `gwt: Worktrunk ${installed.join('.')} is outdated (latest ${latest.join('.')}). Run \`mise upgrade worktrunk\`.`,
+  );
+}
+
+export async function runGitWt(args) {
   const binary = process.env.GIT_WT_BIN || process.env.WORKTRUNK_BIN || 'git-wt';
+  const informational = args.some((arg) => ['-h', '--help', '-V', '--version'].includes(arg));
+  if (!informational) {
+    await warnIfOutdated(binary);
+  }
 
   return new Promise((resolve) => {
     const child = spawn(binary, args, { stdio: 'inherit' });
