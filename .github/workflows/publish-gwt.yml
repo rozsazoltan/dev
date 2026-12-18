@@ -63,11 +63,14 @@ jobs:
             version="$(node -p "require('./package.json').version")"
             tag="gwt-v$version"
             if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-              if [ "$(git rev-list -n 1 "refs/tags/$tag")" != "$(git rev-parse HEAD)" ]; then
-                echo "Tag $tag already exists but does not point to HEAD." >&2
-                exit 1
+              old_commit="$(git rev-list -n 1 "refs/tags/$tag")"
+              if [ "$old_commit" != "$(git rev-parse HEAD)" ]; then
+                echo "Moving existing tag $tag from $old_commit to HEAD."
+                git tag -f "$tag" HEAD
+                git push --force-with-lease="refs/tags/$tag:$old_commit" origin "refs/tags/$tag"
+              else
+                echo "Reusing existing tag $tag for version $version."
               fi
-              echo "Reusing existing tag $tag for version $version."
             else
               git tag "$tag"
               git push origin "refs/tags/$tag"
