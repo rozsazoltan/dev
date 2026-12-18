@@ -16,6 +16,22 @@ Or with npm:
 npm install -g @rozsazoltan/gwt
 ```
 
+If `git-wt` is not on `PATH`, commands print the platform-specific mise setup instructions.
+
+Windows:
+
+```toml
+worktrunk = { version = "latest", workflow = "release.yaml", postinstall = "git-wt config plugins opencode install --yes" }
+```
+
+WSL/Linux:
+
+```toml
+worktrunk = { version = "latest", workflow = "release.yaml" }
+```
+
+Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCode Worktrunk plugin installed on upgrade.
+
 ## Commands
 
 Run any command with `--help` (or `-h`) for its usage.
