@@ -45,6 +45,6 @@ Publishing is handled by `.github/workflows/publish-gwt.yml` with npm trusted pu
 
 1. Bump `version` in `packages/gwt/package.json`.
 2. Merge the change to `master`.
-3. Push a matching tag, e.g. `git tag gwt-v0.1.0 && git push origin gwt-v0.1.0`, or run the workflow manually from `master`.
+3. Push a matching tag, e.g. `git tag gwt-v0.0.1 && git push origin gwt-v0.0.1`, or run the workflow manually from `master`.
 
 The package must already exist on npm before trusted publishing can be configured; the very first release needs a manual `npm publish --access public` from `packages/gwt`.
