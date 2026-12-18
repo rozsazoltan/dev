@@ -37,6 +37,8 @@ Run any command with `--help` (or `-h`) for its usage.
 
 `gwt` runs the Worktrunk binary as a standalone process, so `gwt switch <branch>` cannot change the parent shell's working directory; that requires Worktrunk's shell integration (`git-wt config shell init bash` or `powershell`). `gwt` still works for commands that do not need a directory change, such as `gwt list`, `gwt step promote`, or `gwt switch --no-cd`. Stay in the main worktree and switch branches with `gwtp`, or keep the Worktrunk shell integration if you need `switch` to enter a linked worktree.
 
+If Worktrunk is older than the version reported by `mise latest worktrunk`, commands print a warning with the `mise upgrade worktrunk` hint to stderr. `--help` and `--version` skip the check.
+
 `gwts` is not shipped separately; use `gwt switch`.
 
 ## Publishing
