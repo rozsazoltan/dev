@@ -8,6 +8,8 @@
   ],
 
   "plugins": [
+    // Enable only after configuring MariaDB MCP. See plugins/opencode-mariadb/README.md.
+    // "{env:OPENCODE_MARIADB_DIR}",
     "@rozsazoltan/opencode-shell",
     "opencode-planning-with-files@1",
     "oh-my-opencode-slim@2",
@@ -16,6 +18,12 @@
 
   "mcp": {
     "servers": {
+      "mariadb": {
+        "disabled": true,
+        "type": "local",
+        "command": ["node", "{env:OPENCODE_MARIADB_DIR}/cli.mjs", "mcp"],
+        "timeout": { "startup": 45000 }
+      },
       "github": {
         "disabled": false,
         "headers": {
@@ -25,6 +33,14 @@
         "type": "remote",
         "url": "https://api.githubcopilot.com/mcp/"
       }
+    }
+  },
+
+  "lsp": {
+    "mariadb": {
+      "disabled": true,
+      "command": ["node", "{env:OPENCODE_MARIADB_DIR}/cli.mjs", "lsp"],
+      "extensions": [".sql"]
     }
   },
 

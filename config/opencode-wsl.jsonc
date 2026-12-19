@@ -1,5 +1,26 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    // Enable only after configuring MariaDB MCP. See plugins/opencode-mariadb/README.md.
+    // "{env:OPENCODE_MARIADB_DIR}"
+  ],
+  "mcp": {
+    "servers": {
+      "mariadb": {
+        "disabled": true,
+        "type": "local",
+        "command": ["node", "{env:OPENCODE_MARIADB_DIR}/cli.mjs", "mcp"],
+        "timeout": { "startup": 45000 }
+      }
+    }
+  },
+  "lsp": {
+    "mariadb": {
+      "disabled": true,
+      "command": ["node", "{env:OPENCODE_MARIADB_DIR}/cli.mjs", "lsp"],
+      "extensions": [".sql"]
+    }
+  },
   "skills": [
     "/mnt/c/Users/dev/.config/opencode/skills"
   ]

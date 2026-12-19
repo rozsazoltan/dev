@@ -66,6 +66,7 @@ If the AppData file already exists, back it up and remove it before creating the
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
 - [`@rozsazoltan/opencode-codegraph`](plugins/opencode-codegraph/README.md)
+- [`@rozsazoltan/opencode-mariadb`](plugins/opencode-mariadb/README.md) (optional local Guard and MCP/LSP launchers; skills installed separately via APM)
 - [`@rozsazoltan/opencode-session-retention`](plugins/opencode-session-retention/README.md)
 - [`@rozsazoltan/opencode-orchestration-core`](plugins/orchestration-core/README.md)
 - [`@rozsazoltan/opencode-hindsight-memory-auditor`](plugins/hindsight-memory-auditor/README.md)
@@ -92,6 +93,7 @@ For a project, run this from the project root and take only what that project ne
 apm install rozsazoltan/dev/presets/vue --target opencode
 apm install rozsazoltan/dev/presets/gsap --target opencode
 apm install rozsazoltan/dev/presets/laravel --target opencode
+apm install rozsazoltan/dev/presets/mariadb --target opencode
 apm install rozsazoltan/dev/presets/rust --target opencode
 apm install rozsazoltan/dev/presets/tauri --target opencode
 apm install rozsazoltan/dev/presets/marketing --target opencode
@@ -110,6 +112,7 @@ apm install rozsazoltan/dev/presets/game --target opencode
 | `vue` | `javascript` + Vue, Vue best practices |
 | `gsap` | GSAP core, frameworks, performance, plugins, React, ScrollTrigger, timelines, utilities |
 | `php` / `laravel` | Pest 4 only; no general PHP or Laravel skill picked yet |
+| `mariadb` | MariaDB SQL, schema management, migration, REST and Laravel skills from `rozsazoltan/primitives` |
 | `rust` / `tauri` | Apollo Rust best practices; no Cargo or Tauri skill picked yet |
 | `oxc-migration` | migrate-oxlint, migrate-oxfmt, for migration work |
 | `marketing` | 20 marketing subagents from `rozsazoltan/primitives`: SEO, content, ecommerce, social media |

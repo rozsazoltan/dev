@@ -1,0 +1,37 @@
+{
+  "name": "@rozsazoltan/opencode-mariadb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenCode V2 MariaDB Guard and native Shell, MCP and LSP launchers.",
+  "license": "GPL-2.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "bin": {
+    "opencode-mariadb": "./cli.mjs"
+  },
+  "files": [
+    "index.ts",
+    "guard.ts",
+    "vendor/cli-guard.ts",
+    "cli.mjs",
+    "runtime.mjs",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit --skipLibCheck --allowImportingTsExtensions --module nodenext --target es2022 --strict index.ts",
+    "test": "node --experimental-strip-types --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.2.7"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

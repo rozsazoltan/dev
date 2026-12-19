@@ -28,5 +28,6 @@ Thumbs.db
 /skills/
 plugins/plugin-doctor/node_modules/
 plugins/opencode-codegraph/node_modules/
+plugins/opencode-mariadb/node_modules/
 plugins/opencode-session-retention/node_modules/
 plugins/opencode-shell/node_modules/

@@ -1,0 +1,10 @@
+name: dev-mariadb
+version: 1.0.0
+description: MariaDB SQL, schema management, migration, REST and Laravel skills.
+author: rozsazoltan
+targets:
+- opencode
+dependencies:
+  apm:
+  - rozsazoltan/primitives/skills/mariadb
+  mcp: []
