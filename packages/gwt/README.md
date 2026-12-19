@@ -54,11 +54,11 @@ Then run `mise install worktrunk`. The Windows postinstall hook keeps the OpenCo
 
 ## Commands
 
-Run any command with `--help` (or `-h`) for its usage.
+Run any helper command with `--help` (or `-h`) for its usage. `gwt help` prints the helper overview, while `gwt --help` (or `gwt -h`) prints the helper overview followed by Worktrunk help.
 
 | Command | Runs | Purpose |
 | --- | --- | --- |
-| `gwt [args...]` | `git-wt [args...]` | Pass-through to Worktrunk. |
+| `gwt [args...]` | `git-wt [args...]` | Pass-through to Worktrunk; `gwt help` prints the helper overview. |
 | `gwtc [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --reuse-window .` | Open the selected worktree in the current VS Code window. |
 | `gwtn [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --new-window .` | Open the selected worktree in a new VS Code window. |
 | `gwtp [branch]` | `git-wt switch --no-cd -x git -- wt step promote` or `git-wt step promote <branch>` | Promote the picked or named branch into the main worktree. |
