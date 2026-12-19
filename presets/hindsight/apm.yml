@@ -1,0 +1,13 @@
+name: dev-hindsight
+version: 1.0.0
+description: Hindsight article memory and recall skills for the shared dev-knowledge bank.
+author: rozsazoltan
+
+targets:
+  - opencode
+
+dependencies:
+  apm:
+    - rozsazoltan/primitives/skills/hindsight-article-memory
+    - rozsazoltan/primitives/skills/hindsight-article-recall
+  mcp: []
