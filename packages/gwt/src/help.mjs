@@ -1,4 +1,22 @@
 const helpText = {
+  gwt: `gwt - Worktrunk helper commands
+
+Usage:
+  gwt [worktrunk args...]
+  gwt help
+  gwt --help, -h
+
+Without a help command, arguments are passed to git-wt.
+
+Helpers:
+  gwtc [switch options] [branch]    open a worktree in the current VS Code window
+  gwtn [switch options] [branch]    open a worktree in a new VS Code window
+  gwtp [branch]                     promote a worktree branch into the main worktree
+  gwtr [args...]                    run git-wt step promote directly
+  gwtl [args...]                    list worktrees
+
+Run '<helper> --help' for helper usage.
+  -h, --help    show this help and Worktrunk help`,
   gwtc: `gwtc - open a worktree in the current VS Code window
 
 Usage:
