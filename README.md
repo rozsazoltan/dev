@@ -99,11 +99,12 @@ apm install rozsazoltan/dev/presets/design --target opencode
 apm install rozsazoltan/dev/presets/video --target opencode
 apm install rozsazoltan/dev/presets/3d --target opencode
 apm install rozsazoltan/dev/presets/game --target opencode
+apm install rozsazoltan/dev/presets/hindsight --target opencode
 ```
 
 | Preset | Contents |
 | --- | --- |
-| `global` | `general` + `anti-slop` |
+| `global` | `general` + `anti-slop` + `hindsight` |
 | `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
@@ -117,6 +118,7 @@ apm install rozsazoltan/dev/presets/game --target opencode
 | `video` | MengTo video editing, procedural film and media skills from `rozsazoltan/primitives` |
 | `3d` | MengTo Three.js and 3D scene skills from `rozsazoltan/primitives` |
 | `game` | MengTo game development and combat skills from `rozsazoltan/primitives` |
+| `hindsight` | `hindsight-article-memory` and `hindsight-article-recall` from `rozsazoltan/primitives` |
 
 The `general` preset also installs two commands. `/worktrees` adds the active worktrees to the VS Code workspace and removes clean worktrees whose pull request is merged or closed. Worktrees with uncommitted changes, an open PR, or no PR stay. `/teach-me` prints the worktree navigation, VS Code and testing help card without running anything.
 

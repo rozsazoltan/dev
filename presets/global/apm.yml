@@ -1,6 +1,6 @@
 name: dev-global
 version: 1.0.0
-description: General writing and planning skills plus anti-slop review skills.
+description: General writing, planning and article memory skills plus anti-slop review skills.
 author: rozsazoltan
 
 targets:
@@ -10,4 +10,5 @@ dependencies:
   apm:
     - rozsazoltan/dev/presets/general
     - rozsazoltan/dev/presets/anti-slop
+    - rozsazoltan/dev/presets/hindsight
   mcp: []
