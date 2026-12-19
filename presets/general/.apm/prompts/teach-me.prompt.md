@@ -1,5 +1,5 @@
 ---
-description: Print the worktree, testing and VS Code help card
+description: Print the worktree, command and VS Code help card
 ---
 Print the help card below. Do not inspect files, run commands, or ask questions. Keep commands, paths and option names verbatim. Translate headings and explanations into the user's language.
 
@@ -11,17 +11,36 @@ Print the help card below. Do not inspect files, run commands, or ask questions.
 - Linked worktrees: `/github/.worktrees/{owner}/{repo}/{branch}` on WSL, `D:\github\.worktrees\{owner}\{repo}\{branch}` on Windows.
 - Agents work in their own linked worktree. The user tests from the main checkout.
 
-## Navigate
+## Short commands
+
+`@rozsazoltan/gwt` provides these commands on WSL and Windows. Run `<command> --help` for usage.
+
+- `gwt ...` - pass-through to `git-wt ...`
+- `gwtc [args...]` - open the selected worktree in the current VS Code window; keeps the shell where it is
+- `gwtn [args...]` - open the selected worktree in a new VS Code window; keeps the shell where it is
+- `gwtp [branch]` - promote the picked or named branch into the main worktree; keeps the shell where it is
+- `gwtr [args...]` - run `git-wt step promote [args...]` directly; restores the default branch when run from the main worktree
+- `gwtl [args...]` - list worktrees
+
+There is no `gwts`; use `gwt switch`.
+
+`gwtc` and `gwtn` pass extra options to `git-wt switch --no-cd`, so `gwtc --create <branch> --base origin/master` creates a worktree and opens it in VS Code without changing the shell directory. On Windows they invoke `code.cmd`; on Linux they invoke `code`.
+
+`gwtp` requires both affected worktrees to be clean because promote swaps branches and gitignored files.
+
+## Directory switching
+
+`gwt` runs `git-wt` as a standalone process, so `gwt switch <branch>` cannot change the parent shell directory. Directory switching requires Worktrunk shell integration (`eval "$(command git-wt config shell init bash)"`, or the PowerShell equivalent). Use `gwt switch --no-cd <branch>` when you only need the path, or `gwtc`/`gwtn` to open VS Code without moving the terminal.
+
+After a switch, confirm `pwd` and `git rev-parse --show-toplevel`. If the shell stayed in the main checkout, use `git -C <worktree> ...` or `(cd <worktree> && ...)`; otherwise tests may run on the wrong tree.
+
+## Worktrunk navigation
 
 - `gwt switch` - interactive picker
 - `gwt switch <branch>` - switch to a branch or worktree
 - `gwt switch -` - previous worktree
-- `gwt list` - list worktrees
 - `gwt switch --no-cd <branch>` - print the path without changing directory
-
-Use `gwt`, not `git wt`: the Git subcommand cannot change the shell directory. `gwt` is the WSL alias and the Windows PowerShell function for `git-wt`.
-
-Directory switching changes the current shell only when `gwt` resolves to Worktrunk's shell integration function/alias (`eval "$(command git-wt config shell init bash)"`, or the PowerShell equivalent). The standalone npm `gwt` CLI (`@rozsazoltan/gwt`) runs `git-wt` in a child process and cannot change the parent shell directory. After a switch, confirm `pwd` / `git rev-parse --show-toplevel`; if the shell stayed in the main checkout, use `(cd <worktree> && ...)` or `git -C <worktree> ...`, or `pnpm test` will test the wrong tree.
+- `gwt list` - list worktrees
 
 ## Create and remove
 
@@ -31,8 +50,10 @@ Directory switching changes the current shell only when `gwt` resolves to Worktr
 
 ## VS Code
 
-- A VS Code window opened on the main checkout does not follow `gwt switch`/`cd` shell directory changes; its Explorer, search, Git panel and tasks stay on the main checkout.
+- A VS Code window opened on the main checkout does not follow `gwt switch` or `cd` shell directory changes; its Explorer, search, Git panel and tasks stay on the main checkout.
 - Open the main checkout in one window.
+- `gwtc` opens the picked worktree in the current VS Code window.
+- `gwtn` opens the picked worktree in a new VS Code window.
 - `code --add <worktree-path>` - add the worktree to the active window
 - `code --remove <worktree-path>` - remove it
 - Use one multi-root workspace; do not open a separate window for every worktree.
