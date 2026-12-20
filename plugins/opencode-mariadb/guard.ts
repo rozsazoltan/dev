@@ -6,7 +6,7 @@ import {
   SYSTEM_PROMPT_RULE,
 } from "./vendor/cli-guard.ts"
 
-const ALIASED_SHELL = /(^|[;&|(){}\n]\s*)opencode-mariadb\s+shell(?=$|[\s;&|(){}\n])/gi
+const ALIASED_SHELL = /(^|[;&|(){}\n]\s*)opencode-mariadb(?:\.(?:cmd|exe|ps1))?\s+shell(?=$|[\s;&|(){}\n])/gi
 const NODE_SHELL = /(^|[;&|(){}\n]\s*)node(?:\.exe)?\s+("[^"]*"|'[^']*'|[^\s;&|(){}]+)\s+shell(?=$|[\s;&|(){}\n])/gi
 
 function packageDirectory(cwd: string): boolean {

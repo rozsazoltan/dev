@@ -30,8 +30,8 @@ async function reportVersion(binary, options) {
   return !result.error && !result.timedOut && result.code === 0 && Boolean(version);
 }
 
-async function execute(binary, args, name, options) {
-  const result = await runBinary(binary, args, options);
+async function execute(binary, args, name, options, { tree = false, allowBatch = false } = {}) {
+  const result = await runBinary(binary, args, { ...options, tree, allowBatch });
   if (result.error) {
     console.error(`mariadb: could not start ${name}: ${result.error.message}`);
   }
@@ -73,6 +73,7 @@ async function main(argv = process.argv.slice(2), options = {}) {
         ['lsp', ...passthrough],
         'mariadb-lsp',
         options,
+        { tree: true, allowBatch: passthrough.length === 0 },
       );
     }
 
@@ -83,6 +84,7 @@ async function main(argv = process.argv.slice(2), options = {}) {
         : passthrough,
       'mariadb-shell',
       options,
+      { tree: command === 'mcp', allowBatch: command === 'mcp' && passthrough.length === 0 },
     );
   } catch (error) {
     console.error(`mariadb: ${error.message}`);

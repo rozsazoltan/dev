@@ -6,6 +6,7 @@ import path from 'node:path';
 const WINDOWS_EXTENSIONS = new Set(['.COM', '.EXE', '.BAT', '.CMD']);
 const VERSION_TIMEOUT_MS = 3000;
 const VERSION_OUTPUT_LIMIT = 4096;
+const TREE_KILL_GRACE_MS = 250;
 
 function optionsWithDefaults(options = {}) {
   return {
@@ -195,9 +196,9 @@ function safeBatchArgs(args) {
   );
 }
 
-function spawnBinary(binary, args, { env, platform, ...options }) {
+function spawnBinary(binary, args, { env, platform, allowBatch = false, ...options }) {
   const batch = isBatchFile(binary, platform);
-  if (batch && !safeBatchArgs(args)) {
+  if (batch && (!allowBatch || !safeBatchArgs(args))) {
     throw new Error(
       'Windows batch shims require fixed arguments; set MARIADB_SHELL_BIN or MARIADB_LSP_BIN to a native .exe for argument passthrough.',
     );
@@ -214,20 +215,87 @@ function spawnBinary(binary, args, { env, platform, ...options }) {
   });
 }
 
-export function runBinary(binary, args, { env = process.env, platform = process.platform } = {}) {
+function signalExitCode(signal) {
+  return 128 + (osConstants.signals[signal] ?? 1);
+}
+
+function processGroupExists(pid) {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return error.code !== 'ESRCH';
+  }
+}
+
+function killWindowsTree(child, signal, env) {
+  if (!child.pid) return;
+  const systemRoot = envValue(env, 'SystemRoot', 'win32');
+  const taskkill = systemRoot
+    ? path.win32.join(systemRoot, 'System32', 'taskkill.exe')
+    : 'taskkill.exe';
+  const fallback = () => {
+    try {
+      child.kill(signal);
+    } catch {}
+  };
+  try {
+    const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
+      env,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    killer.once('error', fallback);
+    killer.once('close', (code) => {
+      if (code !== 0) fallback();
+    });
+  } catch {
+    fallback();
+  }
+}
+
+function terminateTree(child, signal, platform, processGroup, env) {
+  if (!child.pid) return;
+  if (platform === 'win32') {
+    killWindowsTree(child, signal, env);
+    return;
+  }
+  try {
+    process.kill(processGroup ? -child.pid : child.pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {}
+  }
+}
+
+export function runBinary(
+  binary,
+  args,
+  { env = process.env, platform = process.platform, tree = false, allowBatch } = {},
+) {
   return new Promise((resolve) => {
     let settled = false;
+    let receivedSignal;
+    let forceTimer;
+    let child;
+    const signalHandlers = new Map();
     const finish = (result) => {
       if (settled) return;
       settled = true;
+      clearTimeout(forceTimer);
+      for (const [signal, handler] of signalHandlers) {
+        process.removeListener(signal, handler);
+      }
       resolve(result);
     };
 
-    let child;
     try {
       child = spawnBinary(binary, args, {
         env,
         platform,
+        allowBatch: allowBatch ?? safeBatchArgs(args),
+        detached: tree && platform !== 'win32',
         stdio: 'inherit',
       });
     } catch (error) {
@@ -235,10 +303,39 @@ export function runBinary(binary, args, { env = process.env, platform = process.
       return;
     }
 
+    if (tree) {
+      const signals =
+        platform === 'win32'
+          ? ['SIGINT', 'SIGTERM', 'SIGBREAK']
+          : ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'];
+      for (const signal of signals) {
+        const handler = () => {
+          if (settled || !child.pid) return;
+          if (receivedSignal) {
+            terminateTree(child, 'SIGKILL', platform, platform !== 'win32', env);
+            finish({ code: signalExitCode(receivedSignal), signal: receivedSignal });
+            return;
+          }
+          receivedSignal = signal;
+          terminateTree(child, signal, platform, platform !== 'win32', env);
+          forceTimer = setTimeout(() => {
+            terminateTree(child, 'SIGKILL', platform, platform !== 'win32', env);
+            finish({ code: signalExitCode(receivedSignal), signal: receivedSignal });
+          }, TREE_KILL_GRACE_MS);
+        };
+        signalHandlers.set(signal, handler);
+        process.on(signal, handler);
+      }
+    }
+
     child.once('error', (error) => finish({ code: 127, error }));
     child.once('close', (code, signal) => {
-      const signalNumber = signal ? osConstants.signals[signal] : undefined;
-      finish({ code: code ?? (signalNumber ? 128 + signalNumber : 1), signal });
+      if (receivedSignal && platform !== 'win32' && processGroupExists(child.pid)) return;
+      const finalSignal = receivedSignal ?? signal;
+      finish({
+        code: code ?? (finalSignal ? signalExitCode(finalSignal) : 1),
+        signal: finalSignal,
+      });
     });
   });
 }
@@ -253,6 +350,7 @@ export function runVersion(
     let outputBytes = 0;
     const output = [];
     let timer;
+    const processGroup = platform !== 'win32';
     const finish = (result) => {
       if (settled) return;
       settled = true;
@@ -269,6 +367,8 @@ export function runVersion(
       child = spawnBinary(binary, ['--version'], {
         env,
         platform,
+        allowBatch: true,
+        detached: processGroup,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
@@ -287,7 +387,10 @@ export function runVersion(
     child.stderr.on('data', collect);
     timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      terminateTree(child, 'SIGKILL', platform, processGroup, env);
+      child.stdout.destroy();
+      child.stderr.destroy();
+      finish({ code: 124, signal: 'SIGKILL' });
     }, timeoutMs);
 
     child.once('error', (error) => finish({ code: 127, error }));
