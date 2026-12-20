@@ -2,8 +2,8 @@
 
 - Use the `browse` MCP (`browse_*` tools) for the user's real browser: authenticated sites, existing logins, cookies, extensions, and interactive handoff. `browse` is not the `browser` MCP; `browser_*` tools are denied.
 - Use Playwright for automated, reproducible checks in a fresh browser: local dev pages, headless navigation, snapshots, screenshots, viewport and scroll changes, animations, console and network errors, WebKit, traces, and video.
-- Prefer the Playwright CLI (`playwright-cli`) for scripted checks. Load the Playwright skill when installed; otherwise read `playwright-cli --help`. Use the Playwright MCP (`playwright_*` tools) only when an interactive MCP loop is needed.
-- Choose `browse` when the task depends on the user's browser state or a site blocks plain HTTP and automation. Choose Playwright when a clean, isolated browser is acceptable and the result must be repeatable.
-- Keep the tools isolated: never point Playwright at the `browse` profile, extension, cookies, or `--user-data-dir`. Run Playwright MCP with `--isolated --headless`; use headless Chromium by default and install only Playwright's own browsers.
-- Close agent-owned `browse` tabs and groups when the task ends. Stop Playwright sessions with `playwright-cli close-all` and `playwright-cli kill-all`, and stop any local dev server you started.
+- Prefer `playwright-cli` for scripted checks. Use Playwright MCP for interactive checks or when the CLI is unavailable. If neither supports the check, report what is missing. Leave installation and MCP configuration to the user.
+- Default to headless Chromium. Require `--isolated --headless` for Playwright MCP. Never reuse the `browse` profile, extension, cookies, or user data directory.
+- Give each CLI task a unique session name. Use `-s=<name>` on every command and finish with `playwright-cli -s=<name> close`. Never use `close-all` or `kill-all` for routine cleanup.
+- Close only resources you opened: `browse` tabs, dedicated Playwright MCP browsers (`browser_close`), and local dev servers.
 - Never read, print, or commit secrets, tokens, or credentials.
