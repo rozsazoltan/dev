@@ -1,0 +1,12 @@
+This package includes `vendor/cli-guard.ts`, copied unchanged from
+`opencode/dev-plugin/lib/cli-guard.ts` in MariaDB AI Plugins:
+https://github.com/mariadb-corporation/ai-plugins/blob/3e40962de5acbfe4a78672537de262b536187384/opencode/dev-plugin/lib/cli-guard.ts
+
+Copyright (c) 2026, MariaDB plc. The vendored source is licensed under
+GPL-2.0-only; see `LICENSE`.
+
+Vendored source SHA-256:
+b58dad5dccb69668bb6531fa56f1e03bc1d575ba78519707793329af463e3882
+
+The OpenCode V2 hooks and package CLI-wrapper normalization are local
+adaptations in `guard.ts` and `index.ts`.
