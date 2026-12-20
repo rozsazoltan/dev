@@ -1,0 +1,62 @@
+name: Sync MariaDB Guard
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: sync-mariadb-guard
+
+jobs:
+  verify:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.sync.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: sync
+        run: node scripts/sync-mariadb.mjs
+      - if: steps.sync.outputs.revision
+        working-directory: plugins/opencode-mariadb
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm test
+
+  propose:
+    needs: verify
+    if: needs.verify.outputs.revision
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the verified revision without running upstream code
+        env:
+          MARIADB_GUARD_REVISION: ${{ needs.verify.outputs.revision }}
+        run: node scripts/sync-mariadb.mjs
+      - uses: peter-evans/create-pull-request@v6
+        with:
+          branch: chore/sync-mariadb-guard
+          delete-branch: true
+          commit-message: "chore(mariadb): sync upstream CLI Guard"
+          title: "chore(mariadb): sync upstream CLI Guard"
+          body: "Review upstream Guard changes before merging. Verified revision: ${{ needs.verify.outputs.revision }}"
+          add-paths: |
+            plugins/opencode-mariadb/vendor/cli-guard.ts
+            plugins/opencode-mariadb/NOTICE
