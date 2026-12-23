@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkMcp } from '../src/check-mcp.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,8 +83,10 @@ function run() {
       });
       installPluginDependencies({ sourceDir: root, configDir, dryRun: options.dryRun });
       if (stats.conflicts > 0) process.exitCode = 1;
+      if (!checkMcp({ configDir, dryRun: options.dryRun })) process.exitCode = 1;
     } else {
       installWsl({ dryRun: options.dryRun, winHome: options.winHome });
+      if (!checkMcp({ configDir: resolveConfigDir(), dryRun: options.dryRun })) process.exitCode = 1;
     }
     return;
   }
