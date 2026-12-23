@@ -1,6 +1,6 @@
 name: dev-general
 version: 1.0.0
-description: General instruction, writing and planning skills.
+description: Skills for writing instructions, planning work, creating skills and building MCP servers.
 author: rozsazoltan
 targets:
 - opencode
@@ -9,4 +9,6 @@ dependencies:
   - mattpocock/skills/skills/productivity/writing-for-agents
   - rozsazoltan/primitives/skills/instruction-writing
   - OthmanAdi/planning-with-files/skills/planning-with-files
+  - anthropics/skills/skills/skill-creator
+  - anthropics/skills/skills/mcp-builder
   mcp: []

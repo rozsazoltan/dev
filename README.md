@@ -107,7 +107,7 @@ apm install rozsazoltan/dev/presets/hindsight --target opencode
 | Preset | Contents |
 | --- | --- |
 | `global` | `general` + `anti-slop` + `hindsight` |
-| `general` | writing-for-agents, instruction-writing, planning-with-files, `/worktrees` and `/teach-me` commands |
+| `general` | writing-for-agents, instruction-writing, planning-with-files, skill-creator, mcp-builder, `/worktrees` and `/teach-me` commands |
 | `anti-slop` | deslop, humanizer, hallmark |
 | `javascript` | antfu, Vite, Vitest, pnpm |
 | `vue` | `javascript` + Vue, Vue best practices |
