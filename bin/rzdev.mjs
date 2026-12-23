@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { installWindows, installWsl } from '../src/install.mjs';
+import { installPluginDependencies, installWindows, installWsl, resolveConfigDir } from '../src/install.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
@@ -73,11 +73,14 @@ function run() {
     }
 
     if (process.platform === 'win32') {
+      const configDir = resolveConfigDir();
       const stats = installWindows({
         sourceDir: root,
+        configDir,
         dryRun: options.dryRun,
         profilePath: options.profilePath,
       });
+      installPluginDependencies({ sourceDir: root, configDir, dryRun: options.dryRun });
       if (stats.conflicts > 0) process.exitCode = 1;
     } else {
       installWsl({ dryRun: options.dryRun, winHome: options.winHome });
