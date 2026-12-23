@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPlugins } from '../src/check-plugins.mjs';
 import { installPluginDependencies, installWindows, installWsl, resolveConfigDir } from '../src/install.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -85,6 +86,7 @@ function run() {
     } else {
       installWsl({ dryRun: options.dryRun, winHome: options.winHome });
     }
+    if (checkPlugins({ configDir: resolveConfigDir(), dryRun: options.dryRun }).failed) process.exitCode = 1;
     return;
   }
 
