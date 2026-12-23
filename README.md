@@ -59,6 +59,23 @@ Run the workflow manually from `master` and choose `patch`, `minor`, or `major`.
 
 The workflow pushes the version commit to `master`, so the repository must allow `GITHUB_TOKEN` writes to `master` (no branch protection blocking the Actions bot).
 
+### Release flow
+
+1. Land package or installer fixes on `master`; keep the root `package.json` version at the intended release version (`0.0.1` for the first release).
+2. Run `npm test`, `npm pack --dry-run --json`, and a local archive smoke check with `npx --package ./rozsazoltan-dev-<version>.tgz rzdev install --dry-run`.
+3. Configure the npm trusted publisher and confirm the repository allows workflow commits to `master`.
+4. Run the `Publish @rozsazoltan/dev` workflow from `master`; choose `current` to publish the prepared `0.0.1`, or `patch`, `minor`, or `major` to bump it.
+5. Check the resulting `dev-vX.Y.Z` tag and npm version (`npm view @rozsazoltan/dev version`), then test `pnpx @rozsazoltan/dev install --dry-run`.
+
+### First-release checks
+
+Before running the first publish, verify the remaining release gates:
+
+- [ ] End-to-end `rzdev install` on a real Windows host and then from WSL; the automated tests simulate these paths on Linux.
+- [ ] Confirm the intended scope: `config/snapshots/` is not copied, `opencode-mariadb` stays disabled until configured, and external plugin packages, Caveman, APM skills, and commands remain separate installs.
+- [ ] Set up required local secrets (`.secrets/github-key`, `.secrets/unsloth-key`) and adjust the Windows-specific skills path in `config/opencode-wsl.jsonc`.
+- [ ] Configure the npm trusted publisher for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml`.
+
 ## Layout
 
 | Path | Contents |
