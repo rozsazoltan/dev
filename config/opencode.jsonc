@@ -10,7 +10,22 @@
   "plugins": [
     // Enable only after configuring MariaDB MCP. See plugins/opencode-mariadb/README.md.
     // "{env:OPENCODE_MARIADB_DIR}",
-    "@rozsazoltan/opencode-shell",
+    "./bundled-plugins/opencode-instructions",
+    "./bundled-plugins/opencode-codegraph",
+    "./bundled-plugins/opencode-session-retention",
+    {
+      "package": "./bundled-plugins/hindsight-memory-auditor",
+      "options": {}
+    },
+    {
+      "package": "./bundled-plugins/orchestration-core",
+      "options": {}
+    },
+    {
+      "package": "./bundled-plugins/plugin-doctor",
+      "options": {}
+    },
+    "./bundled-plugins/opencode-shell",
     "opencode-planning-with-files@1",
     "oh-my-opencode-slim@2",
     "@tarquinen/opencode-dcp@3",

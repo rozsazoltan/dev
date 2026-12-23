@@ -1,0 +1,20 @@
+{
+  "name": "@rozsazoltan/dev",
+  "version": "0.0.0-demo.0",
+  "license": "MIT",
+  "bin": {
+    "rzdev": "bin/rzdev.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/install.test.mjs"
+  },
+  "files": [
+    "bin/**/*",
+    "src/**/*",
+    "config/**/*",
+    "plugins/**/*",
+    "presets/**/*",
+    "packages/**/*",
+    "scripts/**/*"
+  ]
+}
