@@ -1,38 +1,20 @@
 {
   "name": "@rozsazoltan/dev",
   "version": "0.0.0-demo.0",
-  "private": true,
   "license": "MIT",
   "bin": {
     "rzdev": "bin/rzdev.mjs"
   },
+  "scripts": {
+    "test": "node --test test/install.test.mjs"
+  },
   "files": [
-    "bin/rzdev.mjs",
-    "install.ps1",
-    "install.sh",
-    "scripts/opencode-desktop.ps1",
-    "config/AGENTS.md",
-    "config/dcp.jsonc",
-    "config/opencode.jsonc",
-    "config/opencode-wsl.jsonc",
-    "config/oh-my-opencode-slim.jsonc",
-    "config/oh-my-opencode-slim/**/*",
-    "config/prompts/**/*",
-    "plugins/*/package.json",
-    "plugins/*/README.md",
-    "plugins/*/LICENSE",
-    "plugins/*/src/**/*",
-    "plugins/hindsight-memory-auditor/agent",
-    "plugins/opencode-instructions/gui",
-    "plugins/opencode-instructions/examples",
-    "plugins/opencode-instructions/instructions",
-    "plugins/opencode-mariadb/index.ts",
-    "plugins/opencode-mariadb/guard.ts",
-    "plugins/opencode-mariadb/vendor/cli-guard.ts",
-    "plugins/opencode-mariadb/cli.mjs",
-    "plugins/opencode-mariadb/runtime.mjs",
-    "plugins/opencode-mariadb/NOTICE",
-    "plugins/opencode-session-retention/config.schema.json",
-    "plugins/opencode-shell/THIRD_PARTY_NOTICES"
+    "bin/**/*",
+    "src/**/*",
+    "config/**/*",
+    "plugins/**/*",
+    "presets/**/*",
+    "packages/**/*",
+    "scripts/**/*"
   ]
 }
