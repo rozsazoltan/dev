@@ -1,7 +1,9 @@
 {
   "name": "@rozsazoltan/dev",
-  "version": "0.0.0-demo.0",
+  "version": "0.0.1",
+  "description": "OpenCode configuration, first-party plugins, APM presets, and the rzdev installer for Windows and WSL",
   "license": "MIT",
+  "type": "module",
   "bin": {
     "rzdev": "bin/rzdev.mjs"
   },
@@ -16,5 +18,20 @@
     "presets/**/*",
     "packages/**/*",
     "scripts/**/*"
-  ]
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugins",
+    "configuration",
+    "installer",
+    "windows",
+    "wsl"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/dev.git"
+  }
 }

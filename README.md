@@ -27,7 +27,7 @@ For a local archive, pack the repository and run `rzdev` with `npx` or `pnpm dlx
 
 ```sh
 pnpm pack
-npx --package ./rozsazoltan-dev-0.0.0-demo.0.tgz rzdev install --dry-run
+npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install --dry-run
 ```
 
 `rzdev plugins list` prints bundled package versions, not loaded plugins. `rzdev --help` lists the available options.
@@ -41,7 +41,7 @@ pnpx @rozsazoltan/dev install --dry-run
 pnpx @rozsazoltan/dev install
 ```
 
-When running from the repository use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.0-demo.0.tgz rzdev install`.
+When running from the repository use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install`.
 
 On Windows, `rzdev install` copies the OpenCode, DCP, and OMO-Slim configuration into `%USERPROFILE%\.config\opencode`, copies the bundled first-party plugins into `bundled-plugins/` where the configuration templates register them, and installs their npm dependencies in `bundled-plugins/` with npm. It also links the Worktrunk config into AppData when the source exists, copies the OpenCode Desktop helper, and adds it to the PowerShell profile. Existing differing files are backed up under `.install-backups/<timestamp>/`; differing symlinks are preserved and reported as conflicts. `--profile PATH` overrides the PowerShell profile when it cannot be detected.
 
@@ -50,6 +50,14 @@ On WSL, it links `opencode.jsonc` to the Windows `opencode-wsl.jsonc` and shares
 `--dry-run` previews configuration, plugin file, and dependency actions without writing. External packages listed in the templates (OMO-Slim, DCP, planning-with-files) are resolved by OpenCode, and the Caveman runtime stays separately installed; APM still delivers skills, commands, and agents.
 
 Keep credentials in a local `.secrets/` folder, never in Git. Adjust the Windows skills path in `opencode-wsl.jsonc` if your username or location differs, and check version-specific keys against your installed OpenCode build.
+
+## Publishing
+
+Publishing is handled by `.github/workflows/publish-dev.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml` (leave environment empty).
+
+Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps the root `package.json`, commits `chore(dev): release vX.Y.Z`, pushes the `dev-vX.Y.Z` tag, and publishes to npm. Choose `current` to retry the version already in the root `package.json`; an existing tag pointing to an older commit is moved to `HEAD`, and a tag already on `HEAD` is reused, so a failed publish does not bump the version again. Pushing a matching `dev-vX.Y.Z` tag manually publishes without bumping the version.
+
+The workflow pushes the version commit to `master`, so the repository must allow `GITHUB_TOKEN` writes to `master` (no branch protection blocking the Actions bot).
 
 ## Layout
 
