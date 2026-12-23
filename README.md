@@ -4,11 +4,11 @@ My OpenCode setup for Windows and WSL: configuration, first-party plugins, APM s
 
 ## Package
 
-This repository is packaged as `@rozsazoltan/dev`, a pnpm package with the `rzdev` binary. It bundles configuration templates, the eight first-party plugins, APM presets, CLI helpers, and scripts.
+This repository is packaged as the `@rozsazoltan/dev` npm package with the `rzdev` binary. It bundles configuration templates, the eight first-party plugins, APM presets, CLI helpers, and scripts.
 
-`rzdev install` copies the configuration templates and bundled plugin sources into the OpenCode configuration directory, registers the first-party plugins through the copied config templates, and installs their npm dependencies under `<config>/plugins` with npm. `--dry-run` previews file and dependency actions without writing.
+`rzdev install` copies the configuration templates and bundled plugin sources into the OpenCode configuration directory, registers the enabled first-party plugins through the copied config templates, and installs all bundled plugin dependencies under `<config>/bundled-plugins` with npm. `--dry-run` previews file and dependency actions without writing.
 
-Run from the repository with Node.js and pnpm:
+Run from the repository with Node.js 22+ and pnpm (npm installs bundled plugin dependencies):
 
 ```sh
 pnpm test
@@ -43,7 +43,7 @@ pnpx @rozsazoltan/dev install
 
 When running from the repository use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install`.
 
-On Windows, `rzdev install` copies the OpenCode, DCP, and OMO-Slim configuration into `%USERPROFILE%\.config\opencode`, copies the bundled first-party plugins into `bundled-plugins/` where the configuration templates register them, and installs their npm dependencies in `bundled-plugins/` with npm. It also links the Worktrunk config into AppData when the source exists, copies the OpenCode Desktop helper, and adds it to the PowerShell profile. Existing differing files are backed up under `.install-backups/<timestamp>/`; differing symlinks are preserved and reported as conflicts. `--profile PATH` overrides the PowerShell profile when it cannot be detected.
+On Windows, `rzdev install` copies the OpenCode, DCP, and OMO-Slim configuration into `%USERPROFILE%\.config\opencode`, copies the bundled first-party plugins into `bundled-plugins/` where the configuration templates register them, and installs their npm dependencies in `bundled-plugins/` with npm. It also links the Worktrunk config into AppData when the source exists, copies the OpenCode Desktop helper, and adds it to the PowerShell profile. Existing differing files are backed up under `.install-backups/<timestamp>/`; differing symlinks are preserved and reported as conflicts. `--profile PATH` overrides the PowerShell profile when it cannot be detected. `config/snapshots/` remains repository-only and is not copied. Creating the Worktrunk symlink may require Windows Developer Mode or an elevated shell.
 
 On WSL, it links `opencode.jsonc` to the Windows `opencode-wsl.jsonc` and shares existing common entries from the Windows config directory, including `AGENTS.md`, Slim config, prompts, first-party plugins in `bundled-plugins/` with their installed dependencies, and optional plugin/command paths. Existing different targets are moved to `.install-backups/<timestamp>/` before linking. It uses `--win-home PATH` or `DEV_WIN_HOME` when auto-detection is not available; `OPENCODE_CONFIG_DIR` overrides the WSL config directory.
 
@@ -53,7 +53,7 @@ Keep credentials in a local `.secrets/` folder, never in Git. Adjust the Windows
 
 ## Publishing
 
-Publishing is handled by `.github/workflows/publish-dev.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml` (leave environment empty).
+Publishing is handled by `.github/workflows/publish-dev.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml` (leave environment empty). The package is not available on npm until that workflow succeeds for the first time.
 
 Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps the root `package.json`, commits `chore(dev): release vX.Y.Z`, pushes the `dev-vX.Y.Z` tag, and publishes to npm. Choose `current` to retry the version already in the root `package.json`; an existing tag pointing to an older commit is moved to `HEAD`, and a tag already on `HEAD` is reused, so a failed publish does not bump the version again. Pushing a matching `dev-vX.Y.Z` tag manually publishes without bumping the version.
 
@@ -76,7 +76,7 @@ Third-party skills come from their own repositories. First-party skills live in 
 
 ## Plugins
 
-The demo package bundles these first-party plugins:
+The package bundles all eight first-party plugins:
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
 - [`@rozsazoltan/opencode-codegraph`](plugins/opencode-codegraph/README.md)
@@ -86,6 +86,8 @@ The demo package bundles these first-party plugins:
 - [`@rozsazoltan/opencode-hindsight-memory-auditor`](plugins/hindsight-memory-auditor/README.md)
 - [`@rozsazoltan/opencode-plugin-doctor`](plugins/plugin-doctor/README.md)
 - [`@rozsazoltan/opencode-shell`](plugins/opencode-shell/README.md)
+
+`opencode-mariadb` is copied with the other plugins but stays disabled in the templates until the MariaDB MCP/LSP environment is configured. External packages referenced by the templates, the separately installed Caveman runtime, and APM skills/commands remain outside the bundle.
 
 CLI package: [`@rozsazoltan/gwt`](packages/gwt/README.md), installed with mise.
 
