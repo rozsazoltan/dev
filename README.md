@@ -2,6 +2,20 @@
 
 My OpenCode setup and the APM skills and commands I use: Windows desktop plus WSL, reviewed by hand before anything is applied.
 
+## Portable package demo
+
+The private `@rozsazoltan/dev` archive bundles the eight plugin source trees and the repository's OMO-Slim configuration. It does not install dependencies, register plugins or change your configuration.
+
+Run from the repository root with Node.js and pnpm:
+
+```sh
+pnpm pack
+node bin/rzdev.mjs plugins list
+node bin/rzdev.mjs install --dry-run
+```
+
+The archive exposes the same commands as `rzdev`. The inventory lists bundled versions, not running plugins. The preview compares the Slim JSONC and Codex orchestrator prompt against `OPENCODE_CONFIG_DIR` or `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`. It reports missing files, identical content and conflicts. `install` without `--dry-run` is intentionally unsupported.
+
 ## Layout
 
 | Path | What it is |

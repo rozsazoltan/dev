@@ -1,0 +1,30 @@
+{
+  "name": "@rozsazoltan/dev",
+  "version": "0.0.0-demo.0",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "rzdev": "bin/rzdev.mjs"
+  },
+  "files": [
+    "bin/rzdev.mjs",
+    "config/oh-my-opencode-slim.jsonc",
+    "config/oh-my-opencode-slim/codex/orchestrator_append.md",
+    "plugins/*/package.json",
+    "plugins/*/README.md",
+    "plugins/*/LICENSE",
+    "plugins/*/src/**/*",
+    "plugins/hindsight-memory-auditor/agent",
+    "plugins/opencode-instructions/gui",
+    "plugins/opencode-instructions/examples",
+    "plugins/opencode-instructions/instructions",
+    "plugins/opencode-mariadb/index.ts",
+    "plugins/opencode-mariadb/guard.ts",
+    "plugins/opencode-mariadb/vendor/cli-guard.ts",
+    "plugins/opencode-mariadb/cli.mjs",
+    "plugins/opencode-mariadb/runtime.mjs",
+    "plugins/opencode-mariadb/NOTICE",
+    "plugins/opencode-session-retention/config.schema.json",
+    "plugins/opencode-shell/THIRD_PARTY_NOTICES"
+  ]
+}
