@@ -6,7 +6,6 @@
 - Use only agent-owned tabs or tabs the user explicitly shares.
 - Do not conclude a site is inaccessible because one direct request failed.
 - Use navigation, clicking, scrolling and page inspection instead of guessing page contents.
-- When a CAPTCHA, login, 2FA or other interactive challenge blocks progress, use the `browse` handoff tool or ask the user to complete it.
-- Wait for the user, inspect the page again to verify access, then continue the original task.
+- When a CAPTCHA, login, 2FA or other interactive challenge blocks research, follow the Browser Automation handoff rules.
 - Never bypass security restrictions or CAPTCHA protections programmatically.
 - Never expose cookies, session tokens or credentials in output, logs or commits.
