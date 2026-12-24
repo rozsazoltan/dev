@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+import { checkMcp } from '../src/check-mcp.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPlugins } from '../src/check-plugins.mjs';
 import { installPluginDependencies, installWindows, installWsl, resolveConfigDir } from '../src/install.mjs';
+import { installGlobalPreset } from '../src/install-apm.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
@@ -13,7 +16,7 @@ function printUsage(stream = console.log) {
   stream(`Usage: rzdev <command> [options]
 
 Commands:
-  install [--dry-run]      Install OpenCode configuration (Windows or WSL)
+  install [--dry-run]      Install OpenCode configuration and global APM preset (Windows or WSL)
   plugins list             List bundled plugin versions
 
 Install options:
@@ -72,6 +75,12 @@ function run() {
       return;
     }
 
+    installConfig(options);
+    installGlobalPreset(options.dryRun);
+    return;
+  }
+
+  function installConfig(options) {
     if (process.platform === 'win32') {
       const configDir = resolveConfigDir();
       const stats = installWindows({
@@ -82,9 +91,12 @@ function run() {
       });
       installPluginDependencies({ sourceDir: root, configDir, dryRun: options.dryRun });
       if (stats.conflicts > 0) process.exitCode = 1;
+      if (!checkMcp({ configDir, dryRun: options.dryRun })) process.exitCode = 1;
     } else {
       installWsl({ dryRun: options.dryRun, winHome: options.winHome });
+      if (!checkMcp({ configDir: resolveConfigDir(), dryRun: options.dryRun })) process.exitCode = 1;
     }
+    if (checkPlugins({ configDir: resolveConfigDir(), dryRun: options.dryRun }).failed) process.exitCode = 1;
     return;
   }
 

@@ -47,9 +47,13 @@ On Windows, `rzdev install` copies the OpenCode, DCP, and OMO-Slim configuration
 
 On WSL, it links `opencode.jsonc` to the Windows `opencode-wsl.jsonc` and shares existing common entries from the Windows config directory, including `AGENTS.md`, Slim config, prompts, first-party plugins in `bundled-plugins/` with their installed dependencies, and optional plugin/command paths. Existing different targets are moved to `.install-backups/<timestamp>/` before linking. It uses `--win-home PATH` or `DEV_WIN_HOME` when auto-detection is not available; `OPENCODE_CONFIG_DIR` overrides the WSL config directory.
 
-`--dry-run` previews configuration, plugin file, and dependency actions without writing. External packages listed in the templates (OMO-Slim, DCP, planning-with-files) are resolved by OpenCode, and the Caveman runtime stays separately installed; APM still delivers skills, commands, and agents.
+`rzdev install` uses APM 1.0 or later on `PATH` to install and verify the [global skills and commands](#skills-and-commands). OpenCode resolves external packages listed in the templates (OMO-Slim, DCP, planning-with-files). Install the Caveman runtime separately. `--dry-run` previews changes without writing files or running APM or OpenCode.
 
 Keep credentials in a local `.secrets/` folder, never in Git. Adjust the Windows skills path in `opencode-wsl.jsonc` if your username or location differs, and check version-specific keys against your installed OpenCode build.
+
+### MCP connection check
+
+After installation, `rzdev` checks the servers in `opencode.jsonc` with `opencode mcp list --standalone` (60-second timeout). This can start local servers and contact remote services. Only server names and statuses are printed. Disabled servers are skipped. A failed or unverifiable enabled connection sets exit code 1 without rolling back files. `--dry-run` makes no connection. A connected status does not test individual tools.
 
 ## Publishing
 
@@ -72,7 +76,7 @@ The workflow pushes the version commit to `master`, so the repository must allow
 Before running the first publish, verify the remaining release gates:
 
 - [ ] End-to-end `rzdev install` on a real Windows host and then from WSL; the automated tests simulate these paths on Linux.
-- [ ] Confirm the intended scope: `config/snapshots/` is not copied, `opencode-mariadb` stays disabled until configured, and external plugin packages, Caveman, APM skills, and commands remain separate installs.
+- [ ] Confirm that `config/snapshots/` is not copied, `opencode-mariadb` stays disabled until configured, and APM verifies all ten global skills and both commands.
 - [ ] Set up required local secrets (`.secrets/github-key`, `.secrets/unsloth-key`) and adjust the Windows-specific skills path in `config/opencode-wsl.jsonc`.
 - [ ] Configure the npm trusted publisher for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml`.
 
@@ -93,6 +97,8 @@ Third-party skills come from their own repositories. First-party skills live in 
 
 ## Plugins
 
+`rzdev install` checks configured plugins against the running OpenCode service using `opencode service status` and `opencode api plugin.list`. Only `active` and `loaded` count as success. Disabled configuration entries are skipped. A stopped service, missing entry, or unverified load sets exit code 1 without rolling back files. Start or restart OpenCode after configuration changes and rerun the installer to check the refreshed service. The check reports runtime state, not the behavior of every plugin tool. `--dry-run` skips both calls.
+
 The package bundles all eight first-party plugins:
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
@@ -110,13 +116,15 @@ CLI package: [`@rozsazoltan/gwt`](packages/gwt/README.md), installed with mise.
 
 ## Skills and commands
 
-Install the global preset once per user:
+`rzdev install` requires APM 1.0 or later on `PATH`. After the configuration step, it runs the following command on Windows or WSL. To install the preset separately, run:
 
 ```bash
 apm install rozsazoltan/dev/presets/global -g --target opencode
 ```
 
-`-g` writes `~/.apm/apm.yml` and deploys skills to `~/.config/opencode/skills/` and commands to `~/.config/opencode/commands/`.
+`-g` uses the APM user home (default `~/.apm`). APM 1.0 deploys skills under `~/.agents/skills/` and commands under `~/.config/opencode/commands/`. `rzdev` checks `apm list -g --target opencode --format json` for all ten managed skills and both commands. Missing or unverified items fail the install without rolling back earlier configuration changes. `--dry-run` only previews the APM step.
+
+On WSL, check where `~/.config/opencode/commands/` points before installing. If it links to Windows, both systems share the command files.
 
 For a project, run from its root and install only what it needs:
 
@@ -143,7 +151,7 @@ apm install rozsazoltan/dev/presets/<preset> --target opencode
 | `game` | MengTo game development and combat skills |
 | `hindsight` | article memory and recall skills |
 
-Presets are self-contained; APM deduplicates overlaps and pins the result in `apm.lock.yaml`. Run `apm update` in a consuming project to pick up preset changes. This repository and its workflows do not modify installed skills or commands. Generated output such as `.agents/skills/` stays out of Git; third-party skills keep their licenses.
+Presets are self-contained; APM deduplicates overlaps and pins the result in `apm.lock.yaml`. Run `apm update` in a consuming project to pick up preset changes. Generated output such as `.agents/skills/` stays out of Git; third-party skills keep their licenses.
 
 ## Extra CLI tools
 
