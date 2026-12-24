@@ -3,6 +3,7 @@ import { checkMcp } from '../src/check-mcp.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPlugins } from '../src/check-plugins.mjs';
 import { installPluginDependencies, installWindows, installWsl, resolveConfigDir } from '../src/install.mjs';
 import { installGlobalPreset } from '../src/install-apm.mjs';
 
@@ -95,6 +96,7 @@ function run() {
       installWsl({ dryRun: options.dryRun, winHome: options.winHome });
       if (!checkMcp({ configDir: resolveConfigDir(), dryRun: options.dryRun })) process.exitCode = 1;
     }
+    if (checkPlugins({ configDir: resolveConfigDir(), dryRun: options.dryRun }).failed) process.exitCode = 1;
     return;
   }
 

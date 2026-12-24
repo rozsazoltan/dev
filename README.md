@@ -72,6 +72,8 @@ Third-party skills come from their own repositories. First-party skills live in 
 
 ## Plugins
 
+`rzdev install` checks configured plugins against the running OpenCode service using `opencode service status` and `opencode api plugin.list`. Only `active` and `loaded` count as success. Disabled configuration entries are skipped. A stopped service, missing entry, or unverified load sets exit code 1 without rolling back files. Start or restart OpenCode after configuration changes and rerun the installer to check the refreshed service. The check reports runtime state, not the behavior of every plugin tool. `--dry-run` skips both calls.
+
 The demo package bundles these first-party plugins:
 
 - [`@rozsazoltan/opencode-instructions`](plugins/opencode-instructions/README.md)
