@@ -61,6 +61,38 @@ function isFile(path) {
   }
 }
 
+function warnMissingSecrets(configPath, configDir, warn) {
+  let config;
+  try {
+    config = readFileSync(configPath, 'utf8');
+  } catch {
+    warn(`Cannot check secret references in ${configPath}`);
+    return;
+  }
+
+  const names = new Set();
+  // Match JSON strings before comments so URLs and commented-out settings are handled correctly.
+  for (const [token] of config.matchAll(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)) {
+    if (!token.startsWith('"')) continue;
+    for (const [, name] of token.matchAll(/\{file:\.\/\.secrets\/([\w.-]+(?:\/[\w.-]+)*)\}/g)) {
+      if (!name.split('/').includes('..')) names.add(name);
+    }
+  }
+  for (const name of names) {
+    const path = join(configDir, '.secrets', name);
+    try {
+      const file = statSync(path);
+      if (file.isFile() && file.size > 0) continue;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        warn(`Warning: cannot check secret file: ${path}`);
+        continue;
+      }
+    }
+    warn(`Warning: missing or empty secret file: ${path}`);
+  }
+}
+
 function isSameContent(source, destination) {
   const digest = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
   return digest(source) === digest(destination);
@@ -334,6 +366,8 @@ export function installWindows(options = {}) {
     installWindowsConfigItem(source, destination, item, context);
   }
   installWindowsPlugins(sourceRoot, targetDir, context);
+  const configPath = dryRun ? join(sourceRoot, 'config', 'opencode.jsonc') : join(targetDir, 'opencode.jsonc');
+  warnMissingSecrets(configPath, targetDir, warn);
 
   ensureWorktrunkLink(context, { homeDir, appDataDir, stamp });
   updateWindowsProfile(context, {
@@ -387,6 +421,7 @@ export function installWsl(options = {}) {
     env = process.env,
     dryRun = false,
     log = console.log,
+    warn = console.warn,
     now = new Date(),
   } = options;
 
@@ -454,6 +489,8 @@ export function installWsl(options = {}) {
     const source = join(winConfig, name);
     if (lstatOrNull(source)) linkItem(name, source);
   }
+  const sharedSecrets = dryRun && lstatOrNull(join(winConfig, '.secrets'));
+  warnMissingSecrets(winWslConfig, sharedSecrets ? winConfig : targetDir, warn);
 
   if (dryRun) {
     log(`Would update ${targetDir} from ${winConfig}`);
