@@ -83,13 +83,15 @@ CLI package: [`@rozsazoltan/gwt`](packages/gwt/README.md), installed with mise.
 
 ## Skills and commands
 
-Install the global preset once per user:
+`rzdev install` requires APM 1.0 or later on `PATH`. After the configuration step, it runs the following command on Windows or WSL. To install the preset separately, run:
 
 ```bash
 apm install rozsazoltan/dev/presets/global -g --target opencode
 ```
 
-`-g` writes `~/.apm/apm.yml` and deploys skills to `~/.config/opencode/skills/` and commands to `~/.config/opencode/commands/`.
+`-g` uses the APM user home (default `~/.apm`). APM 1.0 deploys skills under `~/.agents/skills/` and commands under `~/.config/opencode/commands/`. `rzdev` checks `apm list -g --target opencode --format json` for all ten managed skills and both commands. Missing or unverified items fail the install without rolling back earlier configuration changes. `--dry-run` only previews the APM step.
+
+On WSL, check where `~/.config/opencode/commands/` points before installing. If it links to Windows, both systems share the command files.
 
 For a project, run from its root and install only what it needs:
 
