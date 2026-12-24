@@ -38,8 +38,8 @@ When running from the repository use `node bin/rzdev.mjs install`; from a local 
 
 `rzdev` writes local copies to `OPENCODE_CONFIG_DIR`, otherwise `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`. It backs up changed configuration and plugin files under `.install-backups/<timestamp>/`. It does not remove unrelated files. APM uses its own global locations.
 
-- **Windows:** `config/opencode.jsonc` includes GitHub MCP and a private Unsloth endpoint. Review these settings first. The installer copies an existing Worktrunk config into AppData, installs the Desktop helper and updates the PowerShell profile (`--profile PATH` overrides detection).
-- **WSL, Linux and macOS:** `config/opencode-wsl.jsonc` becomes the local `opencode.jsonc`. It registers the same plugins but omits the Windows provider and GitHub MCP. MariaDB is disabled, so this template has no enabled MCP servers by default.
+- **Windows:** `config/opencode.jsonc` includes GitHub MCP. Keep personal provider settings in your local `opencode.json`. The installer copies an existing Worktrunk config into AppData, installs the Desktop helper and updates the PowerShell profile (`--profile PATH` overrides detection).
+- **WSL, Linux and macOS:** `config/opencode-wsl.jsonc` becomes the local `opencode.jsonc`. It registers the same plugins but omits GitHub MCP. MariaDB is disabled, so this template has no enabled MCP servers by default.
 
 **Migrating from linked installs:** run `--dry-run` first. The installer reports conflicting links instead of replacing them. Back up the linked data and migrate those paths to local files or directories yourself. Check `.secrets/` separately: the installer never migrates credentials. `--win-home` and `DEV_WIN_HOME` are no longer used.
 
@@ -73,7 +73,7 @@ Before running the first publish, verify the remaining release gates:
 
 - [ ] Run `rzdev install` on Windows, WSL, Linux and macOS with real APM and OpenCode services. Platform simulation alone does not verify native behavior.
 - [ ] Confirm that `config/snapshots/` is not copied, `opencode-mariadb` stays disabled until configured, and APM verifies all ten global skills and both commands.
-- [ ] Set up local secrets referenced by the Windows template (`.secrets/github-key`, `.secrets/unsloth-key`).
+- [ ] Set up the local `.secrets/github-key` file for the Windows template.
 - [ ] Configure the npm trusted publisher for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml`.
 
 ## Layout
