@@ -51,6 +51,10 @@ On WSL, it links `opencode.jsonc` to the Windows `opencode-wsl.jsonc` and shares
 
 Keep credentials in a local `.secrets/` folder, never in Git. Adjust the Windows skills path in `opencode-wsl.jsonc` if your username or location differs, and check version-specific keys against your installed OpenCode build.
 
+### MCP connection check
+
+After installation, `rzdev` checks the servers in `opencode.jsonc` with `opencode mcp list --standalone` (60-second timeout). This can start local servers and contact remote services. Only server names and statuses are printed. Disabled servers are skipped. A failed or unverifiable enabled connection sets exit code 1 without rolling back files. `--dry-run` makes no connection. A connected status does not test individual tools.
+
 ## Layout
 
 | Path | Contents |
