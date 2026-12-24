@@ -1,15 +1,13 @@
 import {
   appendFileSync,
+  constants,
   copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
-  readlinkSync,
-  renameSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -17,31 +15,12 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
-const WINDOWS_CONFIG_ITEMS = [
+const CONFIG_ITEMS = [
   'AGENTS.md',
   'dcp.jsonc',
   'oh-my-opencode-slim.jsonc',
-  'opencode.jsonc',
-  'opencode-wsl.jsonc',
   'prompts',
   'oh-my-opencode-slim',
-];
-
-const WSL_SHARED_ITEMS = [
-  'AGENTS.md',
-  'dcp.jsonc',
-  'oh-my-opencode-slim.jsonc',
-  'oh-my-opencode-slim',
-  'prompts',
-  'plugins',
-  'bundled-plugins',
-  'commands',
-  'agents',
-  'themes',
-  'tools',
-  'modes',
-  'codegraph-launch.js',
-  '.secrets',
 ];
 
 function lstatOrNull(path) {
@@ -107,25 +86,6 @@ function writeAction(log, dryRun, action, value) {
   log(`${dryRun ? '[dry-run] ' : ''}${action}: ${value}`);
 }
 
-function createLink(linkPath, source) {
-  if (process.platform !== 'win32') {
-    symlinkSync(source, linkPath);
-    return;
-  }
-  try {
-    symlinkSync(source, linkPath, 'file');
-  } catch (error) {
-    const result = spawnSync('cmd.exe', ['/d', '/c', 'mklink', linkPath, source], {
-      encoding: 'utf8',
-      windowsHide: true,
-    });
-    if (result.error) throw result.error;
-    if (result.status !== 0) {
-      throw new Error(`mklink failed for ${linkPath} -> ${source} (exit ${result.status})`);
-    }
-  }
-}
-
 function walkFiles(directory, base = directory) {
   const files = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -141,7 +101,7 @@ function walkFiles(directory, base = directory) {
 }
 
 export function resolveConfigDir(homeDir = homedir(), env = process.env) {
-  return env.OPENCODE_CONFIG_DIR || join(homeDir, '.config', 'opencode');
+  return env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'opencode');
 }
 
 function resolveWindowsProfile(homeDir, env = process.env) {
@@ -162,34 +122,22 @@ function resolveWindowsProfile(homeDir, env = process.env) {
   return candidates.find((path) => existsSync(path)) || candidates[0];
 }
 
-function samePath(a, b) {
-  const left = resolve(a);
-  const right = resolve(b);
-  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+function rejectLinks(path, root) {
+  for (let current = resolve(path); ; current = dirname(current)) {
+    if (lstatOrNull(current)?.isSymbolicLink()) {
+      throw new Error(`Preserving existing symlink: ${current}. Migrate it manually before installing.`);
+    }
+    if (current === resolve(root) || current === dirname(current)) return;
+  }
 }
 
-function installWindowsFile(source, destination, relativePath, context) {
+function installFile(source, destination, relativePath, context) {
   const { backupRoot, dryRun, log, warn, stats } = context;
+  rejectLinks(dirname(destination), context.targetDir);
   const destinationStat = lstatOrNull(destination);
 
-  if (destinationStat?.isDirectory()) {
-    warn(`Skipping directory target: ${destination}`);
-    stats.conflicts++;
-    return;
-  }
-
-  if (destinationStat?.isSymbolicLink()) {
-    let same = false;
-    try {
-      same = isSameContent(source, destination);
-    } catch {
-      same = false;
-    }
-    if (same) {
-      stats.unchanged++;
-      return;
-    }
-    warn(`Preserving existing symlink with different content: ${destination}`);
+  if (destinationStat && !destinationStat.isFile()) {
+    warn(`Preserving symlink or non-file target: ${destination}`);
     stats.conflicts++;
     return;
   }
@@ -201,8 +149,9 @@ function installWindowsFile(source, destination, relativePath, context) {
     }
     if (!dryRun) {
       const backup = join(backupRoot, relativePath);
+      rejectLinks(backup, dirname(backupRoot));
       mkdirSync(dirname(backup), { recursive: true });
-      copyFileSync(destination, backup);
+      copyFileSync(destination, backup, constants.COPYFILE_EXCL);
       copyFileSync(source, destination);
     }
     writeAction(log, dryRun, 'update', destination);
@@ -212,13 +161,13 @@ function installWindowsFile(source, destination, relativePath, context) {
 
   if (!dryRun) {
     mkdirSync(dirname(destination), { recursive: true });
-    copyFileSync(source, destination);
+    copyFileSync(source, destination, constants.COPYFILE_EXCL);
   }
   writeAction(log, dryRun, 'create', destination);
   stats.added++;
 }
 
-function installWindowsConfigItem(source, destination, relativePath, context) {
+function installConfigItem(source, destination, relativePath, context) {
   const { log, warn, stats } = context;
   const sourceStat = lstatOrNull(source);
   if (!sourceStat) {
@@ -228,7 +177,7 @@ function installWindowsConfigItem(source, destination, relativePath, context) {
   }
   if (sourceStat.isDirectory()) {
     for (const file of walkFiles(source)) {
-      installWindowsFile(
+      installFile(
         file.source,
         join(destination, file.relative),
         join(relativePath, file.relative),
@@ -237,46 +186,7 @@ function installWindowsConfigItem(source, destination, relativePath, context) {
     }
     return;
   }
-  installWindowsFile(source, destination, relativePath, context);
-}
-
-function ensureWorktrunkLink(context, { homeDir, appDataDir, stamp }) {
-  const { dryRun, log, stats } = context;
-  const source = join(homeDir, '.config', 'worktrunk', 'config.toml');
-  const target = join(appDataDir, 'worktrunk', 'config.toml');
-
-  if (!isFile(source)) {
-    log(`skip: Worktrunk source not found: ${source}`);
-    stats.skipped++;
-    return;
-  }
-
-  const targetStat = lstatOrNull(target);
-  if (targetStat?.isSymbolicLink()) {
-    try {
-      if (samePath(resolve(dirname(target), readlinkSync(target)), source)) {
-        stats.unchanged++;
-        return;
-      }
-    } catch {
-      // Treat an unreadable symlink as a target to back up.
-    }
-  }
-
-  if (targetStat) {
-    const backup = `${target}.bak-${stamp}`;
-    if (!dryRun) renameSync(target, backup);
-    writeAction(log, dryRun, 'backup', backup);
-    stats.backups++;
-  }
-
-  if (!dryRun) {
-    mkdirSync(dirname(target), { recursive: true });
-    createLink(target, source);
-  }
-  writeAction(log, dryRun, 'link', `${target} -> ${source}`);
-  if (targetStat) stats.updated++;
-  else stats.added++;
+  installFile(source, destination, relativePath, context);
 }
 
 function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryRun, log, warn, stats, stamp }) {
@@ -288,7 +198,8 @@ function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryR
   }
 
   const helperTarget = join(configDir, 'opencode-desktop.ps1');
-  installWindowsFile(helperSource, helperTarget, 'opencode-desktop.ps1', context);
+  installFile(helperSource, helperTarget, 'opencode-desktop.ps1', context);
+  if (!lstatOrNull(helperTarget)?.isFile() && !dryRun) return;
 
   if (!profilePath) {
     warn('PowerShell profile path is not available; skipping profile update.');
@@ -296,6 +207,7 @@ function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryR
     return;
   }
 
+  rejectLinks(profilePath, dirname(profilePath));
   let existing = '';
   if (isFile(profilePath)) existing = readFileSync(profilePath, 'utf8');
   if (/opencode-desktop\.ps1/.test(existing)) {
@@ -304,7 +216,7 @@ function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryR
   }
 
   if (!dryRun) {
-    if (existsSync(profilePath)) copyFileSync(profilePath, `${profilePath}.bak-${stamp}`);
+    if (existsSync(profilePath)) copyFileSync(profilePath, `${profilePath}.bak-${stamp}`, constants.COPYFILE_EXCL);
     mkdirSync(dirname(profilePath), { recursive: true });
     const escaped = helperTarget.replaceAll("'", "''");
     const prefix = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
@@ -317,7 +229,7 @@ function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryR
   stats.updated++;
 }
 
-function installWindowsPlugins(sourceRoot, targetDir, context) {
+function installPlugins(sourceRoot, targetDir, context) {
   const pluginsRoot = join(sourceRoot, 'plugins');
   if (!existsSync(pluginsRoot)) {
     context.warn(`Missing package plugins directory: ${pluginsRoot}`);
@@ -329,7 +241,7 @@ function installWindowsPlugins(sourceRoot, targetDir, context) {
     .map((entry) => entry.name)
     .sort();
   for (const plugin of plugins) {
-    installWindowsConfigItem(
+    installConfigItem(
       join(pluginsRoot, plugin),
       join(targetDir, 'bundled-plugins', plugin),
       join('bundled-plugins', plugin),
@@ -338,13 +250,14 @@ function installWindowsPlugins(sourceRoot, targetDir, context) {
   }
 }
 
-export function installWindows(options = {}) {
+export function installConfig(options = {}) {
   const {
     sourceDir,
+    platform = process.platform,
     homeDir = homedir(),
     configDir = resolveConfigDir(homeDir),
     appDataDir = process.env.APPDATA || join(homeDir, 'AppData', 'Roaming'),
-    profilePath = resolveWindowsProfile(homeDir),
+    profilePath = platform === 'win32' ? resolveWindowsProfile(homeDir) : null,
     dryRun = false,
     log = console.log,
     warn = console.warn,
@@ -358,28 +271,38 @@ export function installWindows(options = {}) {
   const stamp = stampNow(now);
   const backupRoot = join(targetDir, '.install-backups', stamp);
   const stats = { added: 0, updated: 0, unchanged: 0, conflicts: 0, skipped: 0, backups: 0 };
-  const context = { backupRoot, dryRun, log, warn, stats };
+  const context = { targetDir, backupRoot, dryRun, log, warn, stats };
+  const template = platform === 'win32' ? 'opencode.jsonc' : 'opencode-wsl.jsonc';
+  const configSource = join(sourceRoot, 'config', template);
+  for (const directory of [
+    join(targetDir, 'commands'),
+    join(targetDir, 'bundled-plugins'),
+    join(targetDir, '.install-backups'),
+    join(homeDir, '.config', 'opencode', 'commands'),
+    join(homeDir, '.agents', 'skills'),
+  ]) {
+    rejectLinks(directory, dirname(dirname(directory)));
+  }
 
-  for (const item of WINDOWS_CONFIG_ITEMS) {
+  installConfigItem(configSource, join(targetDir, 'opencode.jsonc'), 'opencode.jsonc', context);
+  for (const item of CONFIG_ITEMS) {
     const source = join(sourceRoot, 'config', item);
     const destination = join(targetDir, item);
-    installWindowsConfigItem(source, destination, item, context);
+    installConfigItem(source, destination, item, context);
   }
-  installWindowsPlugins(sourceRoot, targetDir, context);
-  const configPath = dryRun ? join(sourceRoot, 'config', 'opencode.jsonc') : join(targetDir, 'opencode.jsonc');
-  warnMissingSecrets(configPath, targetDir, warn);
+  installPlugins(sourceRoot, targetDir, context);
+  warnMissingSecrets(configSource, targetDir, warn);
 
-  ensureWorktrunkLink(context, { homeDir, appDataDir, stamp });
-  updateWindowsProfile(context, {
-    sourceDir: sourceRoot,
-    configDir: targetDir,
-    profilePath: profile,
-    dryRun,
-    log,
-    warn,
-    stats,
-    stamp,
-  });
+  if (platform === 'win32') {
+    const worktrunk = join(homeDir, '.config', 'worktrunk', 'config.toml');
+    if (isFile(worktrunk)) {
+      installFile(worktrunk, join(appDataDir, 'worktrunk', 'config.toml'), 'worktrunk/config.toml',
+        { ...context, targetDir: appDataDir });
+    }
+    updateWindowsProfile(context, {
+      sourceDir: sourceRoot, configDir: targetDir, profilePath: profile, dryRun, log, warn, stats, stamp,
+    });
+  }
 
   log(`Config: ${targetDir}`);
   log(
@@ -392,116 +315,6 @@ function readCommand(command, args) {
   const result = spawnSync(command, args, { encoding: 'utf8' });
   if (result.error || result.status !== 0) return null;
   return result.stdout;
-}
-
-function resolveWslWindowsHome({ winHome, env }) {
-  if (winHome) return winHome;
-  if (env.DEV_WIN_HOME) return env.DEV_WIN_HOME;
-
-  const rawHome = readCommand('cmd.exe', ['/d', '/c', 'echo %USERPROFILE%']);
-  if (rawHome === null) {
-    throw new Error('WSL interop is unavailable. Set DEV_WIN_HOME or pass --win-home.');
-  }
-  const trimmed = rawHome.replace(/\r/g, '').trim();
-  if (!trimmed) {
-    throw new Error('Could not read Windows USERPROFILE. Set DEV_WIN_HOME or pass --win-home.');
-  }
-  const unixHome = readCommand('wslpath', ['-u', trimmed]);
-  if (unixHome === null) {
-    throw new Error('Could not resolve Windows home with wslpath. Set DEV_WIN_HOME or pass --win-home.');
-  }
-  return unixHome.trim();
-}
-
-export function installWsl(options = {}) {
-  const {
-    homeDir = homedir(),
-    configDir = resolveConfigDir(homeDir),
-    winHome,
-    env = process.env,
-    dryRun = false,
-    log = console.log,
-    warn = console.warn,
-    now = new Date(),
-  } = options;
-
-  const targetDir = resolve(configDir);
-  const winHomeDir = resolve(resolveWslWindowsHome({ winHome, env }));
-  let homeStat = null;
-  try {
-    homeStat = statSync(winHomeDir);
-  } catch {
-    homeStat = null;
-  }
-  if (!homeStat?.isDirectory()) {
-    throw new Error(`Windows home not found: ${winHomeDir}`);
-  }
-
-  const winConfig = join(winHomeDir, '.config', 'opencode');
-  const winWslConfig = join(winConfig, 'opencode-wsl.jsonc');
-  if (!isFile(winWslConfig)) {
-    throw new Error(
-      `Windows config not found: ${winWslConfig}\nRun rzdev install on Windows first, or pass the correct --win-home.`,
-    );
-  }
-
-  const stamp = stampNow(now);
-  const backupRoot = join(targetDir, '.install-backups', stamp);
-  const stats = { added: 0, updated: 0, unchanged: 0, backups: 0, skipped: 0 };
-
-  const linkItem = (name, source) => {
-    const sourceStat = lstatOrNull(source);
-    if (!sourceStat) {
-      log(`skip: source not found: ${source}`);
-      stats.skipped++;
-      return;
-    }
-
-    const linkPath = join(targetDir, name);
-    const linkStat = lstatOrNull(linkPath);
-    if (linkStat?.isSymbolicLink() && readlinkSync(linkPath) === source) {
-      stats.unchanged++;
-      return;
-    }
-
-    if (linkStat) {
-      const backup = join(backupRoot, name);
-      writeAction(log, dryRun, 'backup', backup);
-      if (!dryRun) {
-        mkdirSync(dirname(backup), { recursive: true });
-        renameSync(linkPath, backup);
-      }
-      stats.backups++;
-      stats.updated++;
-    } else {
-      stats.added++;
-    }
-
-    writeAction(log, dryRun, 'link', `${linkPath} -> ${source}`);
-    if (!dryRun) {
-      mkdirSync(targetDir, { recursive: true });
-      symlinkSync(source, linkPath);
-    }
-  };
-
-  linkItem('opencode.jsonc', winWslConfig);
-  for (const name of WSL_SHARED_ITEMS) {
-    const source = join(winConfig, name);
-    if (lstatOrNull(source)) linkItem(name, source);
-  }
-  const sharedSecrets = dryRun && lstatOrNull(join(winConfig, '.secrets'));
-  warnMissingSecrets(winWslConfig, sharedSecrets ? winConfig : targetDir, warn);
-
-  if (dryRun) {
-    log(`Would update ${targetDir} from ${winConfig}`);
-  } else {
-    mkdirSync(targetDir, { recursive: true });
-    log(`Linked ${targetDir} to ${winConfig}`);
-  }
-  log(
-    `Summary: ${stats.added} added, ${stats.updated} updated, ${stats.unchanged} unchanged, ${stats.backups} backups, ${stats.skipped} skipped`,
-  );
-  return stats;
 }
 
 function isExactVersion(version) {
@@ -561,6 +374,9 @@ export function installPluginDependencies(options = {}) {
 
   const pluginsDir = join(resolve(configDir), 'bundled-plugins');
   const manifestPath = join(pluginsDir, 'package.json');
+  for (const item of ['package.json', 'package-lock.json', 'node_modules']) {
+    rejectLinks(join(pluginsDir, item), configDir);
+  }
   const desiredManifest = `${JSON.stringify(
     {
       name: '@rozsazoltan/dev-plugins',
@@ -572,9 +388,13 @@ export function installPluginDependencies(options = {}) {
   )}\n`;
   const existingManifest = isFile(manifestPath) ? readFileSync(manifestPath, 'utf8') : null;
   const manifestChanged = existingManifest !== desiredManifest;
-  const missing = dependencyNames.filter(
-    (dependency) => !isFile(join(pluginsDir, 'node_modules', ...dependency.split('/'), 'package.json')),
-  );
+  const missing = dependencyNames.filter((dependency) => {
+    const path = join(pluginsDir, 'node_modules', ...dependency.split('/'), 'package.json');
+    rejectLinks(path, pluginsDir);
+    if (!isFile(path)) return true;
+    return isExactVersion(dependencies[dependency]) &&
+      JSON.parse(readFileSync(path, 'utf8')).version !== dependencies[dependency];
+  });
   const label = dependencyNames.map((name) => `${name}@${dependencies[name]}`).join(', ');
 
   if (!manifestChanged && missing.length === 0) {
@@ -592,10 +412,7 @@ export function installPluginDependencies(options = {}) {
   const result = runNpmInstall(pluginsDir);
   if (result.error) throw result.error;
   if (result.status !== 0) {
-    const details = `${result.stderr || ''}${result.stdout || ''}`.trim();
-    throw new Error(
-      `npm install failed for plugin dependencies (exit ${result.status})${details ? `:\n${details.slice(-2000)}` : ''}`,
-    );
+    throw new Error(`npm install failed for plugin dependencies (exit ${result.status})`);
   }
   log(`Installed plugin dependencies: ${label}`);
   return { manifestChanged, installed: true };

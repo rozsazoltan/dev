@@ -1,6 +1,6 @@
 # dev
 
-My OpenCode setup for Windows and WSL: configuration, first-party plugins, APM skills and commands, and helper CLI tools. Review changes before applying them; keep credentials in a local `.secrets/` folder, never in Git.
+My OpenCode setup for Windows, WSL, Linux and macOS: configuration, first-party plugins, APM skills and commands, and helper CLI tools. Review changes before applying them; keep credentials in a local `.secrets/` folder, never in Git.
 
 ## Package
 
@@ -16,13 +16,6 @@ node bin/rzdev.mjs plugins list
 node bin/rzdev.mjs install --dry-run
 ```
 
-After publication, the same commands are available through a package runner:
-
-```sh
-pnpx @rozsazoltan/dev install --dry-run
-pnpx @rozsazoltan/dev install
-```
-
 For a local archive, pack the repository and run `rzdev` with `npx` or `pnpm dlx`:
 
 ```sh
@@ -34,7 +27,7 @@ npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install --dry-run
 
 ## Install
 
-With the published package, run the Windows install first and then the same command from WSL:
+After publication, run these commands independently on each system. Repeat to update from the published package. You need Node.js 22+, npm, pnpx, APM 1.0+ and OpenCode on `PATH`. WSL does not need a Windows installation.
 
 ```sh
 pnpx @rozsazoltan/dev install --dry-run
@@ -43,13 +36,16 @@ pnpx @rozsazoltan/dev install
 
 When running from the repository use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install`.
 
-On Windows, `rzdev install` copies the OpenCode, DCP, and OMO-Slim configuration into `%USERPROFILE%\.config\opencode`, copies the bundled first-party plugins into `bundled-plugins/` where the configuration templates register them, and installs their npm dependencies in `bundled-plugins/` with npm. It also links the Worktrunk config into AppData when the source exists, copies the OpenCode Desktop helper, and adds it to the PowerShell profile. Existing differing files are backed up under `.install-backups/<timestamp>/`; differing symlinks are preserved and reported as conflicts. `--profile PATH` overrides the PowerShell profile when it cannot be detected. `config/snapshots/` remains repository-only and is not copied. Creating the Worktrunk symlink may require Windows Developer Mode or an elevated shell.
+`rzdev` writes local copies to `OPENCODE_CONFIG_DIR`, otherwise `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`. It backs up changed configuration and plugin files under `.install-backups/<timestamp>/`. It does not remove unrelated files. APM uses its own global locations.
 
-On WSL, it links `opencode.jsonc` to the Windows `opencode-wsl.jsonc` and shares existing common entries from the Windows config directory, including `AGENTS.md`, Slim config, prompts, first-party plugins in `bundled-plugins/` with their installed dependencies, and optional plugin/command paths. Existing different targets are moved to `.install-backups/<timestamp>/` before linking. It uses `--win-home PATH` or `DEV_WIN_HOME` when auto-detection is not available; `OPENCODE_CONFIG_DIR` overrides the WSL config directory.
+- **Windows:** `config/opencode.jsonc` includes GitHub MCP and a private Unsloth endpoint. Review these settings first. The installer copies an existing Worktrunk config into AppData, installs the Desktop helper and updates the PowerShell profile (`--profile PATH` overrides detection).
+- **WSL, Linux and macOS:** `config/opencode-wsl.jsonc` becomes the local `opencode.jsonc`. It registers the same plugins but omits the Windows provider and GitHub MCP. MariaDB is disabled, so this template has no enabled MCP servers by default.
+
+**Migrating from linked installs:** run `--dry-run` first. The installer reports conflicting links instead of replacing them. Back up the linked data and migrate those paths to local files or directories yourself. Check `.secrets/` separately: the installer never migrates credentials. `--win-home` and `DEV_WIN_HOME` are no longer used.
 
 `rzdev install` uses APM 1.0 or later on `PATH` to install and verify the [global skills and commands](#skills-and-commands). OpenCode resolves external packages listed in the templates (OMO-Slim, DCP, planning-with-files). Install the Caveman runtime separately. `--dry-run` previews changes without writing files or running APM or OpenCode.
 
-Keep credentials in a local `.secrets/` folder, never in Git. Adjust the Windows skills path in `opencode-wsl.jsonc` if your username or location differs, and check version-specific keys against your installed OpenCode build.
+Missing or empty referenced files in `.secrets/` produce warnings. A missing credential can still cause an MCP check to fail. After a first install or an update, restart OpenCode and rerun the command if the running service has not loaded the new plugins.
 
 ### MCP connection check
 
@@ -75,9 +71,9 @@ The workflow pushes the version commit to `master`, so the repository must allow
 
 Before running the first publish, verify the remaining release gates:
 
-- [ ] End-to-end `rzdev install` on a real Windows host and then from WSL; the automated tests simulate these paths on Linux.
+- [ ] Run `rzdev install` on Windows, WSL, Linux and macOS with real APM and OpenCode services. Platform simulation alone does not verify native behavior.
 - [ ] Confirm that `config/snapshots/` is not copied, `opencode-mariadb` stays disabled until configured, and APM verifies all ten global skills and both commands.
-- [ ] Set up required local secrets (`.secrets/github-key`, `.secrets/unsloth-key`) and adjust the Windows-specific skills path in `config/opencode-wsl.jsonc`.
+- [ ] Set up local secrets referenced by the Windows template (`.secrets/github-key`, `.secrets/unsloth-key`).
 - [ ] Configure the npm trusted publisher for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml`.
 
 ## Layout
@@ -116,15 +112,13 @@ CLI package: [`@rozsazoltan/gwt`](packages/gwt/README.md), installed with mise.
 
 ## Skills and commands
 
-`rzdev install` requires APM 1.0 or later on `PATH`. After the configuration step, it runs the following command on Windows or WSL. To install the preset separately, run:
+`rzdev install` requires APM 1.0 or later on `PATH`. After installing plugin dependencies, it runs the following command on each system. To install the preset separately, run:
 
 ```bash
 apm install rozsazoltan/dev/presets/global -g --target opencode
 ```
 
 `-g` uses the APM user home (default `~/.apm`). APM 1.0 deploys skills under `~/.agents/skills/` and commands under `~/.config/opencode/commands/`. `rzdev` checks `apm list -g --target opencode --format json` for all ten managed skills and both commands. Missing or unverified items fail the install without rolling back earlier configuration changes. `--dry-run` only previews the APM step.
-
-On WSL, check where `~/.config/opencode/commands/` points before installing. If it links to Windows, both systems share the command files.
 
 For a project, run from its root and install only what it needs:
 
