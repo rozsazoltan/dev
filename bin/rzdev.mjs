@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPlugins } from '../src/check-plugins.mjs';
-import { installPluginDependencies, installWindows, installWsl, resolveConfigDir } from '../src/install.mjs';
+import { installPluginDependencies, installConfig, resolveConfigDir } from '../src/install.mjs';
 import { installGlobalPreset } from '../src/install-apm.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -16,12 +16,11 @@ function printUsage(stream = console.log) {
   stream(`Usage: rzdev <command> [options]
 
 Commands:
-  install [--dry-run]      Install OpenCode configuration and global APM preset (Windows or WSL)
+  install [--dry-run]      Install OpenCode configuration and global APM preset (Windows, WSL, Linux, macOS)
   plugins list             List bundled plugin versions
 
 Install options:
   --dry-run                Preview changes without writing
-  --win-home PATH          Windows home path from WSL (or DEV_WIN_HOME)
   --profile PATH           PowerShell profile to update (Windows)
   -h, --help               Show help`);
 }
@@ -34,9 +33,9 @@ function parseInstallArgs(values) {
       options.dryRun = true;
     } else if (value === '-h' || value === '--help') {
       options.help = true;
-    } else if (value === '--win-home' || value === '--profile') {
+    } else if (value === '--profile') {
       if (index + 1 >= values.length) throw new UsageError(`Missing value for ${value}`);
-      options[value === '--win-home' ? 'winHome' : 'profilePath'] = values[++index];
+      options.profilePath = values[++index];
     } else {
       throw new UsageError(`Unknown option: ${value}`);
     }
@@ -75,28 +74,17 @@ function run() {
       return;
     }
 
-    installConfig(options);
-    installGlobalPreset(options.dryRun);
-    return;
-  }
-
-  function installConfig(options) {
-    if (process.platform === 'win32') {
-      const configDir = resolveConfigDir();
-      const stats = installWindows({
-        sourceDir: root,
-        configDir,
-        dryRun: options.dryRun,
-        profilePath: options.profilePath,
-      });
-      installPluginDependencies({ sourceDir: root, configDir, dryRun: options.dryRun });
-      if (stats.conflicts > 0) process.exitCode = 1;
-      if (!checkMcp({ configDir, dryRun: options.dryRun })) process.exitCode = 1;
-    } else {
-      installWsl({ dryRun: options.dryRun, winHome: options.winHome });
-      if (!checkMcp({ configDir: resolveConfigDir(), dryRun: options.dryRun })) process.exitCode = 1;
+    const configDir = resolveConfigDir();
+    const { dryRun } = options;
+    const stats = installConfig({ ...options, sourceDir: root, configDir });
+    if (stats.conflicts || stats.skipped) {
+      process.exitCode = 1;
+      return;
     }
-    if (checkPlugins({ configDir: resolveConfigDir(), dryRun: options.dryRun }).failed) process.exitCode = 1;
+    installPluginDependencies({ sourceDir: root, configDir, dryRun });
+    installGlobalPreset(dryRun);
+    if (!checkMcp({ configDir, dryRun })) process.exitCode = 1;
+    if (checkPlugins({ configDir, dryRun }).failed) process.exitCode = 1;
     return;
   }
 

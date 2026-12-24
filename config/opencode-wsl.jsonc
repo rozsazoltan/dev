@@ -39,8 +39,5 @@
       "command": ["node", "{env:OPENCODE_MARIADB_DIR}/cli.mjs", "lsp"],
       "extensions": [".sql"]
     }
-  },
-  "skills": [
-    "/mnt/c/Users/dev/.config/opencode/skills"
-  ]
+  }
 }

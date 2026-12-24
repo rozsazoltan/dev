@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { installWindows, installWsl } from '../src/install.mjs';
+import { installConfig, installPluginDependencies, resolveConfigDir } from '../src/install.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const stamp = '20261223-102030';
@@ -47,20 +47,7 @@ function windowsEnv() {
   return { base, homeDir, configDir, appDataDir, profilePath };
 }
 
-function wslEnv() {
-  const base = tempDir('wsl');
-  const homeDir = join(base, 'home');
-  const configDir = join(base, 'opencode');
-  const winHome = join(base, 'win-home');
-  mkdirSync(homeDir, { recursive: true });
-  mkdirSync(join(winHome, '.config', 'opencode', 'oh-my-opencode-slim'), { recursive: true });
-  writeFileSync(join(winHome, '.config', 'opencode', 'opencode-wsl.jsonc'), '{}\n');
-  writeFileSync(join(winHome, '.config', 'opencode', 'AGENTS.md'), 'agents\n');
-  writeFileSync(join(winHome, '.config', 'opencode', 'oh-my-opencode-slim', 'orchestrator_append.md'), 'prompt\n');
-  return { base, homeDir, configDir, winHome };
-}
-
-test('Windows install copies config, links Worktrunk, and updates profile', () => {
+test('Windows copies config and Worktrunk, preserves links and updates the profile', () => {
   const env = windowsEnv();
   try {
     mkdirSync(env.configDir, { recursive: true });
@@ -71,7 +58,8 @@ test('Windows install copies config, links Worktrunk, and updates profile', () =
     mkdirSync(join(env.appDataDir, 'worktrunk'), { recursive: true });
     writeFileSync(join(env.appDataDir, 'worktrunk', 'config.toml'), 'old worktrunk\n');
 
-    const stats = installWindows({
+    const stats = installConfig({
+      platform: 'win32',
       sourceDir: root,
       homeDir: env.homeDir,
       configDir: env.configDir,
@@ -89,8 +77,9 @@ test('Windows install copies config, links Worktrunk, and updates profile', () =
     assert.equal(readFileSync(join(env.base, 'other.md'), 'utf8'), 'other\n');
 
     const worktrunkTarget = join(env.appDataDir, 'worktrunk', 'config.toml');
-    assert.equal(readlinkSync(worktrunkTarget), join(env.homeDir, '.config', 'worktrunk', 'config.toml'));
-    assert.equal(readFileSync(`${worktrunkTarget}.bak-${stamp}`, 'utf8'), 'old worktrunk\n');
+    assert.ok(lstatSync(worktrunkTarget).isFile());
+    assert.equal(readFileSync(worktrunkTarget, 'utf8'), '[worktrunk]\n');
+    assert.equal(readFileSync(join(env.configDir, '.install-backups', stamp, 'worktrunk/config.toml'), 'utf8'), 'old worktrunk\n');
 
     const profile = readFileSync(env.profilePath, 'utf8');
     assert.match(profile, /^# existing\n# >>> rozsazoltan\/dev >>>\n/);
@@ -102,7 +91,6 @@ test('Windows install copies config, links Worktrunk, and updates profile', () =
       'dcp.jsonc',
       'oh-my-opencode-slim.jsonc',
       'opencode.jsonc',
-      'opencode-wsl.jsonc',
       'prompts',
       'oh-my-opencode-slim',
     ];
@@ -122,7 +110,8 @@ test('Windows install copies config, links Worktrunk, and updates profile', () =
 test('Windows install is idempotent and dry-run writes nothing', () => {
   const env = windowsEnv();
   try {
-    const first = installWindows({
+    const first = installConfig({
+      platform: 'win32',
       sourceDir: root,
       homeDir: env.homeDir,
       configDir: env.configDir,
@@ -136,7 +125,8 @@ test('Windows install is idempotent and dry-run writes nothing', () => {
     assert.ok(first.added > 0);
     assert.ok(existsSync(env.profilePath));
 
-    const second = installWindows({
+    const second = installConfig({
+      platform: 'win32',
       sourceDir: root,
       homeDir: env.homeDir,
       configDir: env.configDir,
@@ -154,7 +144,8 @@ test('Windows install is idempotent and dry-run writes nothing', () => {
 
     const dry = windowsEnv();
     try {
-      const preview = installWindows({
+      const preview = installConfig({
+        platform: 'win32',
         sourceDir: root,
         homeDir: dry.homeDir,
         configDir: dry.configDir,
@@ -177,94 +168,91 @@ test('Windows install is idempotent and dry-run writes nothing', () => {
   }
 });
 
-test('WSL install links Windows config, is idempotent, and backs up conflicts', () => {
-  const env = wslEnv();
-  try {
-    const winConfig = join(env.winHome, '.config', 'opencode');
-    const first = installWsl({ homeDir: env.homeDir, configDir: env.configDir, winHome: env.winHome, log: () => {}, now });
-    assert.deepEqual(first, { added: 3, updated: 0, unchanged: 0, backups: 0, skipped: 0 });
-    assert.equal(readlinkSync(join(env.configDir, 'opencode.jsonc')), join(winConfig, 'opencode-wsl.jsonc'));
-    assert.equal(readlinkSync(join(env.configDir, 'AGENTS.md')), join(winConfig, 'AGENTS.md'));
-    assert.equal(readlinkSync(join(env.configDir, 'oh-my-opencode-slim')), join(winConfig, 'oh-my-opencode-slim'));
+for (const platform of ['linux', 'darwin']) {
+  test(`${platform} installs independent local files, backs up changes and preserves secrets`, (t) => {
+    const homeDir = tempDir(platform);
+    t.after(() => rmSync(homeDir, { recursive: true, force: true }));
+    const configDir = resolveConfigDir(homeDir, { XDG_CONFIG_HOME: join(homeDir, 'xdg') });
+    assert.equal(configDir, join(homeDir, 'xdg', 'opencode'));
+    const options = { platform, sourceDir: root, homeDir, configDir, now, log() {}, warn() {} };
+    installConfig({ ...options, dryRun: true });
+    assert.equal(existsSync(configDir), false);
+    mkdirSync(join(configDir, '.secrets'), { recursive: true });
+    const secret = join(configDir, '.secrets', 'fixture');
+    writeFileSync(secret, 'unchanged');
+    const config = join(configDir, 'opencode.jsonc');
+    writeFileSync(config, 'old');
+    assert.equal(installConfig(options).conflicts, 0);
+    assert.equal(readFileSync(join(configDir, '.install-backups', stamp, 'opencode.jsonc'), 'utf8'), 'old');
+    assert.equal(readFileSync(config, 'utf8'), readFileSync(join(root, 'config', 'opencode-wsl.jsonc'), 'utf8'));
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /\/mnt\/c\//);
+    assert.equal(readdirSync(join(configDir, 'bundled-plugins')).length, 8);
+    assert.ok(walkFiles(configDir).every(path => lstatSync(path).isFile()));
+    assert.equal(existsSync(join(configDir, 'opencode-desktop.ps1')), false);
+    const repeat = installConfig(options);
+    assert.equal(repeat.added + repeat.updated + repeat.conflicts, 0);
+    assert.equal(readFileSync(secret, 'utf8'), 'unchanged');
+  });
+}
 
-    const second = installWsl({ homeDir: env.homeDir, configDir: env.configDir, winHome: env.winHome, log: () => {}, now });
-    assert.deepEqual(second, { added: 0, updated: 0, unchanged: 3, backups: 0, skipped: 0 });
-
-    const nextStamp = '20261224-102030';
-    const nextDay = new Date(2026, 11, 24, 10, 20, 30);
-    rmSync(join(env.configDir, 'AGENTS.md'));
-    writeFileSync(join(env.configDir, 'AGENTS.md'), 'custom\n');
-    const conflict = installWsl({
-      homeDir: env.homeDir,
-      configDir: env.configDir,
-      winHome: env.winHome,
-      log: () => {},
-      now: nextDay,
-    });
-    assert.deepEqual(conflict, { added: 0, updated: 1, unchanged: 2, backups: 1, skipped: 0 });
-    assert.equal(readFileSync(join(env.configDir, '.install-backups', nextStamp, 'AGENTS.md'), 'utf8'), 'custom\n');
-    assert.equal(readlinkSync(join(env.configDir, 'AGENTS.md')), join(winConfig, 'AGENTS.md'));
-  } finally {
-    rmSync(env.base, { recursive: true, force: true });
+test('stale plugin dependencies require installation even with an unchanged manifest', (t) => {
+  const configDir = tempDir('deps');
+  t.after(() => rmSync(configDir, { recursive: true, force: true }));
+  const plugins = join(configDir, 'bundled-plugins');
+  const dependency = join(plugins, 'node_modules', '@opencode', 'plugin');
+  mkdirSync(dependency, { recursive: true });
+  const manifest = { name: '@rozsazoltan/dev-plugins', private: true, dependencies: { '@opencode/plugin': '2.2.7' } };
+  writeFileSync(join(plugins, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  const messages = [];
+  for (const version of ['2.0.21', '2.2.7']) {
+    writeFileSync(join(dependency, 'package.json'), JSON.stringify({ version }));
+    installPluginDependencies({ configDir, sourceDir: root, dryRun: true, log: message => messages.push(message) });
   }
+  assert.match(messages[0], /install plugin dependencies/);
+  assert.match(messages[1], /up to date/);
 });
 
-test('WSL dry-run previews backups without writing and missing Windows config fails', () => {
-  const env = wslEnv();
-  try {
-    mkdirSync(env.configDir, { recursive: true });
-    writeFileSync(join(env.configDir, 'AGENTS.md'), 'custom\n');
-    const preview = installWsl({
-      homeDir: env.homeDir,
-      configDir: env.configDir,
-      winHome: env.winHome,
-      dryRun: true,
-      log: () => {},
-      now,
-    });
-    assert.deepEqual(preview, { added: 2, updated: 1, unchanged: 0, backups: 1, skipped: 0 });
-    assert.equal(readFileSync(join(env.configDir, 'AGENTS.md'), 'utf8'), 'custom\n');
-    assert.equal(existsSync(join(env.configDir, '.install-backups')), false);
-    assert.equal(existsSync(join(env.configDir, 'opencode.jsonc')), false);
-
-    const missing = wslEnv();
-    try {
-      rmSync(join(missing.winHome, '.config', 'opencode', 'opencode-wsl.jsonc'));
-      assert.throws(
-        () => installWsl({ homeDir: missing.homeDir, configDir: missing.configDir, winHome: missing.winHome, log: () => {} }),
-        /Windows config not found/,
-      );
-      assert.equal(existsSync(missing.configDir), false);
-    } finally {
-      rmSync(missing.base, { recursive: true, force: true });
-    }
-  } finally {
-    rmSync(env.base, { recursive: true, force: true });
-  }
+test('legacy WSL directory links never redirect writes to Windows', (t) => {
+  const homeDir = tempDir('wsl');
+  t.after(() => rmSync(homeDir, { recursive: true, force: true }));
+  const configDir = join(homeDir, 'opencode');
+  const windows = join(homeDir, 'windows');
+  mkdirSync(configDir);
+  mkdirSync(windows);
+  const link = join(configDir, 'bundled-plugins');
+  symlinkSync(windows, link, 'junction');
+  const options = { platform: 'linux', sourceDir: root, configDir, homeDir };
+  assert.throws(() => installConfig(options), /Preserving existing symlink/);
+  assert.throws(() => installPluginDependencies(options), /Preserving existing symlink/);
+  assert.ok(lstatSync(link).isSymbolicLink());
+  assert.deepEqual(readdirSync(windows), []);
 });
 
 test('CLI lists plugins, previews install, and rejects unknown options', () => {
-  const env = wslEnv();
+  const env = windowsEnv();
   try {
     const cli = join(root, 'bin', 'rzdev.mjs');
     const plugins = spawnSync(process.execPath, [cli, 'plugins', 'list'], { encoding: 'utf8' });
     assert.equal(plugins.status, 0);
     assert.equal(plugins.stdout.trim().split('\n').length, 8);
 
-    const preview = spawnSync(process.execPath, [cli, 'install', '--dry-run', '--win-home', env.winHome, '--help'], {
+    const preview = spawnSync(process.execPath, [cli, 'install', '--dry-run', '--help'], {
       encoding: 'utf8',
     });
     assert.equal(preview.status, 0);
     assert.match(preview.stdout, /Usage: rzdev/);
     assert.equal(existsSync(env.configDir), false);
 
-    const install = spawnSync(process.execPath, [cli, 'install', '--dry-run', '--win-home', env.winHome], {
+    const install = spawnSync(process.execPath, [cli, 'install', '--dry-run'], {
       encoding: 'utf8',
-      env: { ...process.env, HOME: env.homeDir, OPENCODE_CONFIG_DIR: env.configDir },
+      env: { HOME: env.homeDir, USERPROFILE: env.homeDir, PATH: env.base, WSL_DISTRO_NAME: 'fixture', OPENCODE_CONFIG_DIR: env.configDir },
     });
     assert.equal(install.status, 0, install.stderr);
-    assert.match(install.stdout, /\[dry-run\] link:/);
-    assert.match(install.stdout, /Summary: 3 added/);
+    assert.match(install.stdout, /\[dry-run\] create:/);
+    assert.match(install.stdout, /install plugin dependencies/);
+    assert.match(install.stdout, /apm install/);
+    assert.match(install.stdout, /MCP verification preview/);
+    assert.match(install.stdout, /[Pp]lugin.*preview/i);
     assert.equal(existsSync(env.configDir), false);
 
     const bad = spawnSync(process.execPath, [cli, 'install', '--unknown'], { encoding: 'utf8' });
