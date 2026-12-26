@@ -59,6 +59,7 @@ Run any helper command with `--help` (or `-h`) for its usage. `gwt --help` (or `
 | Command | Runs | Purpose |
 | --- | --- | --- |
 | `gwt [args...]` | `git-wt [args...]` | Pass-through to Worktrunk; `--help` and `--version` prepend the helper or package output. |
+| `gwts [args...]` | `gwt switch [args...]` | Enter the selected worktree after [shell setup](#directory-switching). |
 | `gwtc [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --reuse-window .` | Open the selected worktree in the current VS Code window. |
 | `gwtn [args...]` | `git-wt switch --no-cd [args...] -x code(.cmd) -- --new-window .` | Open the selected worktree in a new VS Code window. |
 | `gwtp [branch]` | `git-wt switch --no-cd -x git -- wt step promote` or `git-wt step promote <branch>` | Promote the picked or named branch into the main worktree. |
@@ -71,11 +72,27 @@ Run any helper command with `--help` (or `-h`) for its usage. `gwt --help` (or `
 
 ## Directory switching
 
-`gwt` runs the Worktrunk binary as a standalone process, so `gwt switch <branch>` cannot change the parent shell's working directory; that requires Worktrunk's shell integration (`git-wt config shell init bash` or `powershell`). `gwt` still works for commands that do not need a directory change, such as `gwt list`, `gwt step promote`, or `gwt switch --no-cd`. Stay in the main worktree and switch branches with `gwtp`, or keep the Worktrunk shell integration if you need `switch` to enter a linked worktree.
+**`gwts`: you go to the worktree.** Run `gwts` or `gwt switch` to pick one, or `gwts desktop` to enter it directly.
 
-If Worktrunk is older than the version reported by `mise latest worktrunk`, commands print a warning with the `mise upgrade worktrunk` hint to stderr. `--help` and `--version` skip the check.
+**`gwtp`: the branch comes to you.** From the main directory, run `gwtp desktop` to swap branches without moving your shell. Treat the original linked directory as read-only afterward: it now holds the previous main branch. Worktrunk does not enforce file permissions.
 
-`gwts` is not shipped separately; use `gwt switch`.
+Only the calling shell can change its directory. Integration for `git-wt` alone does not wrap `gwt`. Run the matching line now, then add it to your profile after mise activation for future sessions.
+
+```powershell
+# PowerShell ($PROFILE)
+gwt init powershell | Out-String | Invoke-Expression
+```
+
+```bash
+# Bash (~/.bashrc)
+eval "$(gwt init bash)"
+# Zsh (~/.zshrc)
+eval "$(gwt init zsh)"
+```
+
+Use `gwts --no-cd desktop` to stay put without promoting the branch.
+
+If Worktrunk is older than the version reported by `mise latest worktrunk`, commands print a warning with the `mise upgrade worktrunk` hint to stderr. Help, version, shell initialization and completion skip the check.
 
 ## Publishing
 

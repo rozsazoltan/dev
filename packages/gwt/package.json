@@ -6,6 +6,7 @@
   "type": "module",
   "bin": {
     "gwt": "bin/gwt.mjs",
+    "gwts": "bin/gwts.mjs",
     "gwtc": "bin/gwtc.mjs",
     "gwtn": "bin/gwtn.mjs",
     "gwtp": "bin/gwtp.mjs",

@@ -54,7 +54,11 @@ async function warnIfOutdated(binary) {
 export async function runGitWt(args) {
   const binary = process.env.GIT_WT_BIN || process.env.WORKTRUNK_BIN || 'git-wt';
   const informational = args.some((arg) => ['-h', '--help', '-V', '--version'].includes(arg));
-  if (!informational) {
+  const shellInit = args[0] === 'config' && args[1] === 'shell' && args[2] === 'init';
+  if (!informational && !shellInit && !process.env.COMPLETE) {
+    if (args[0] === 'switch' && !args.includes('--no-cd') && !process.env.WORKTRUNK_DIRECTIVE_CD_FILE) {
+      console.error('gwt: To change directories, enable shell integration first. See gwt --help.');
+    }
     await warnIfOutdated(binary);
   }
 

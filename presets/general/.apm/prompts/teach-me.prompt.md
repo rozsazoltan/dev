@@ -22,7 +22,7 @@ Print the help card below. Do not inspect files, run commands, or ask questions.
 - `gwtr [args...]` - run `git-wt step promote [args...]` directly; restores the default branch when run from the main worktree
 - `gwtl [args...]` - list worktrees
 
-There is no `gwts`; use `gwt switch`.
+With `gwts [branch]` (`gwt switch`), you go to the worktree. With `gwtp [branch]`, the branch comes to you in the main directory. Treat the original linked directory as read-only after promotion: it now holds the previous main branch. This is a workflow rule, not a permission change.
 
 `gwtc` and `gwtn` pass extra options to `git-wt switch --no-cd`, so `gwtc --create <branch> --base origin/master` creates a worktree and opens it in VS Code without changing the shell directory. On Windows they invoke `code.cmd`; on Linux they invoke `code`.
 
@@ -30,7 +30,11 @@ There is no `gwts`; use `gwt switch`.
 
 ## Directory switching
 
-`gwt` runs `git-wt` as a standalone process, so `gwt switch <branch>` cannot change the parent shell directory. Directory switching requires Worktrunk shell integration (`eval "$(command git-wt config shell init bash)"`, or the PowerShell equivalent). Use `gwt switch --no-cd <branch>` when you only need the path, or `gwtc`/`gwtn` to open VS Code without moving the terminal.
+Enable directory changes for `gwt switch` and `gwts` in the current shell and its profile after mise activation. Integration for `git-wt` alone does not wrap `gwt`.
+
+- PowerShell: `gwt init powershell | Out-String | Invoke-Expression`
+- Bash: `eval "$(gwt init bash)"`
+- Zsh: `eval "$(gwt init zsh)"`
 
 After a switch, confirm `pwd` and `git rev-parse --show-toplevel`. If the shell stayed in the main checkout, use `git -C <worktree> ...` or `(cd <worktree> && ...)`; otherwise tests may run on the wrong tree.
 
@@ -39,7 +43,7 @@ After a switch, confirm `pwd` and `git rev-parse --show-toplevel`. If the shell 
 - `gwt switch` - interactive picker
 - `gwt switch <branch>` - switch to a branch or worktree
 - `gwt switch -` - previous worktree
-- `gwt switch --no-cd <branch>` - print the path without changing directory
+- `gwt switch --no-cd <branch>` - switch without changing directory
 - `gwt list` - list worktrees
 
 ## Create and remove
