@@ -3,15 +3,20 @@ const helpText = {
 
 Usage:
   gwt [worktrunk args...]
+  gwt init <bash|zsh|powershell>
   gwt --help, -h
   gwt --version, -V
 
-Other arguments are passed to git-wt.
+To enable directory changes, add the matching line to your shell profile:
+  PowerShell: gwt init powershell | Out-String | Invoke-Expression
+  Bash:       eval "$(gwt init bash)"
+  Zsh:        eval "$(gwt init zsh)"
 
 Helpers:
+  gwts [switch options] [branch]    you go to the worktree (gwt switch)
   gwtc [switch options] [branch]    open a worktree in the current VS Code window
   gwtn [switch options] [branch]    open a worktree in a new VS Code window
-  gwtp [branch]                     promote a worktree branch into the main worktree
+  gwtp [branch]                     the branch comes to you in the main worktree
   gwtr [args...]                    run git-wt step promote directly
   gwtl [args...]                    list worktrees
 
@@ -55,6 +60,8 @@ Without arguments, opens the Worktrunk picker and promotes the selected branch.
 With a branch argument, runs git-wt step promote <branch>.
 The shell stays in its current directory (--no-cd).
 Both affected worktrees must be clean; gitignored files are swapped.
+Treat the original linked directory as read-only after promotion.
+It now holds the previous main branch. Permissions do not change.
   -h, --help    show this help`,
   gwtr: `gwtr - run git-wt step promote directly
 
