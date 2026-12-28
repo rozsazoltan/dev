@@ -78,7 +78,7 @@ After installation, `rzdev` checks the servers in `opencode.jsonc` with `opencod
 
 Publishing is handled by `.github/workflows/publish-dev.yml` with npm trusted publishing (OIDC), so no `NPM_TOKEN` secret is needed. Configure the package's trusted publisher on npm for repository `rozsazoltan/dev` and workflow `.github/workflows/publish-dev.yml` (leave environment empty). The package is not available on npm until that workflow succeeds for the first time.
 
-Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps the root `package.json`, commits `chore(dev): release vX.Y.Z`, pushes the `dev-vX.Y.Z` tag, and publishes to npm. Choose `current` to retry the version already in the root `package.json`; an existing tag pointing to an older commit is moved to `HEAD`, and a tag already on `HEAD` is reused, so a failed publish does not bump the version again. Pushing a matching `dev-vX.Y.Z` tag manually publishes without bumping the version.
+Run the workflow manually from `master` and choose `patch`, `minor`, or `major`. It bumps the root `package.json`, commits `chore(dev): release vX.Y.Z`, pushes the `dev-vX.Y.Z` tag, and publishes to npm. Use **Re-run jobs** after a failed publish. The workflow reuses a bumped release only when its run ID, parent commit and tree match. A fresh `current` run uses the version on `master` and refuses to move an existing tag. Published npm versions are skipped; registry lookup failures stop the run. Pushing a matching `dev-vX.Y.Z` tag manually publishes without bumping the version.
 
 The workflow pushes the version commit to `master`, so the repository must allow `GITHUB_TOKEN` writes to `master` (no branch protection blocking the Actions bot).
 
