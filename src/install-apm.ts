@@ -9,7 +9,13 @@ const commands = ['teach-me', 'worktrees'];
 
 interface ApmReport {
   ok?: boolean;
-  items?: any[];
+  items?: {
+    kind: string;
+    name: string;
+    scope: string;
+    state: string;
+    locations?: { status: string; targets?: string[] }[];
+  }[];
 }
 
 function apm(args: string[]): string {
@@ -37,9 +43,13 @@ export function installGlobalPreset(dryRun: boolean): void {
   }
   console.log(`Running apm ${install.join(' ')}`);
   apm(install);
+  verifyInventory(apm(['list', ...target, '--format', 'json']));
+}
+
+function verifyInventory(json: string): void {
   let report: ApmReport;
   try {
-    report = JSON.parse(apm(['list', ...target, '--format', 'json'])) as ApmReport;
+    report = JSON.parse(json) as ApmReport;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     throw new Error('APM verification failed: invalid inventory JSON.');
@@ -48,9 +58,9 @@ export function installGlobalPreset(dryRun: boolean): void {
   const failed: string[] = [];
   for (const [kind, names] of [['skill', skills], ['command', commands]] as const) {
     for (const name of names) {
-      const verified = report.items.some((item: any) =>
+      const verified = report.items.some((item) =>
         item.kind === kind && item.name === name && item.scope === 'user' && item.state === 'ok' &&
-        item.locations?.some((location: any) => location.status === 'locked' && location.targets?.includes('opencode'))
+        item.locations?.some((location) => location.status === 'locked' && location.targets?.includes('opencode'))
       );
       if (!verified) failed.push(`${kind} ${name}`);
     }

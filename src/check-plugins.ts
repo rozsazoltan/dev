@@ -2,9 +2,9 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-
+import { openCodeSpawnOptions, parseJsonc } from './diagnostics.ts';
+import { errorCode } from './paths.ts';
 const CONFIG_NAMES = ['opencode.json', 'opencode.jsonc'];
-const MAX_BUFFER = 256 * 1024;
 const MAX_CONFIG_BYTES = 1024 * 1024;
 const COMMAND_TIMEOUT_MS = 5000;
 
@@ -20,62 +20,6 @@ interface PluginEntry {
 interface LoadedPlugin {
   identity: string;
   status: string;
-}
-
-function errorCode(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
-}
-
-function stripJsonc(text: string): string {
-  let output = '';
-  let inString = false;
-  let escaped = false;
-  let lineComment = false;
-  let blockComment = false;
-
-  for (let index = 0; index < text.length; index++) {
-    const character = text[index];
-    const next = text[index + 1];
-    if (lineComment) {
-      if (character === '\n') {
-        lineComment = false;
-        output += character;
-      }
-      continue;
-    }
-    if (blockComment) {
-      if (character === '*' && next === '/') {
-        blockComment = false;
-        index++;
-      } else if (character === '\n') {
-        output += character;
-      }
-      continue;
-    }
-    if (inString) {
-      output += character;
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') inString = false;
-      continue;
-    }
-    if (character === '"') {
-      inString = true;
-      output += character;
-    } else if (character === '/' && next === '/') {
-      lineComment = true;
-      index++;
-    } else if (character === '/' && next === '*') {
-      blockComment = true;
-      index++;
-    } else {
-      output += character;
-    }
-  }
-
-  return output.replace(/,(\s*[}\]])/g, '$1');
 }
 
 function packageName(target: string): string {
@@ -139,7 +83,7 @@ function readPluginEntries(configDir: string): {
         configInvalid = true;
         continue;
       }
-      const config: any = JSON.parse(stripJsonc(readFileSync(file, 'utf8')));
+      const config: any = parseJsonc(readFileSync(file, 'utf8'));
       if (!Array.isArray(config?.plugins)) continue;
       for (const item of config.plugins as any[]) {
         const target = typeof item === 'string'
@@ -174,17 +118,7 @@ function readPluginEntries(configDir: string): {
 type OpenCodeRun = { ok: true; output: string } | { ok: false; reason: string };
 
 function runOpenCode(args: string[], configDir: string): OpenCodeRun {
-  const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE_CONFIG_DIR: configDir };
-  delete env.OPENCODE_CONFIG;
-  delete env.OPENCODE_CONFIG_CONTENT;
-  const result = spawnSync('opencode', args, {
-    cwd: configDir,
-    env,
-    encoding: 'utf8',
-    timeout: COMMAND_TIMEOUT_MS,
-    maxBuffer: MAX_BUFFER,
-    windowsHide: true,
-  });
+  const result = spawnSync('opencode', args, openCodeSpawnOptions(configDir, COMMAND_TIMEOUT_MS));
   if (result.error || result.status !== 0) {
     const code = errorCode(result.error);
     const reason = code === 'ENOENT'
