@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { installConfig, installPluginDependencies, resolveConfigDir } from '../src/install.mjs';
+import { installConfig, installPluginDependencies, resolveConfigDir } from '../src/install.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const stamp = '20261223-102030';

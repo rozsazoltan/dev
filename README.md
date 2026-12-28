@@ -6,11 +6,13 @@ My OpenCode setup for Windows, WSL, Linux and macOS: configuration, first-party 
 
 This repository is packaged as the `@rozsazoltan/dev` npm package with the `rzdev` binary. It bundles configuration templates, the eight first-party plugins, APM presets, CLI helpers, and scripts.
 
-`rzdev install` copies the configuration templates and bundled plugin sources into the OpenCode configuration directory, registers the enabled first-party plugins through the copied config templates, and installs all bundled plugin dependencies under `<config>/bundled-plugins` with npm. `--dry-run` previews file and dependency actions without writing.
+`rzdev install` copies the configuration templates and bundled compiled plugins into the OpenCode configuration directory, registers the enabled first-party plugins through the copied config templates, and installs all bundled plugin dependencies under `<config>/bundled-plugins` with npm. `--dry-run` previews file and dependency actions without writing.
 
-Run from the repository with Node.js 22+ and pnpm (npm installs bundled plugin dependencies):
+Run from the repository with Node.js 22.6+ and pnpm (npm installs bundled plugin dependencies at install time). TypeScript sources are compiled by Rolldown:
 
 ```sh
+pnpm install
+pnpm build
 pnpm test
 node bin/rzdev.mjs plugins list
 node bin/rzdev.mjs install --dry-run
@@ -27,14 +29,14 @@ npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install --dry-run
 
 ## Install
 
-After publication, run these commands independently on each system. Repeat to update from the published package. You need Node.js 22+, npm, pnpx, APM 1.0+ and OpenCode on `PATH`. WSL does not need a Windows installation.
+After publication, run these commands independently on each system. Repeat to update from the published package. You need Node.js 22.6+, npm, pnpx, APM 1.0+ and OpenCode on `PATH`. WSL does not need a Windows installation.
 
 ```sh
 pnpx @rozsazoltan/dev install --dry-run
 pnpx @rozsazoltan/dev install
 ```
 
-When running from the repository use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install`.
+When running from the repository run `pnpm build` first and use `node bin/rzdev.mjs install`; from a local archive use `npx --package ./rozsazoltan-dev-0.0.1.tgz rzdev install`.
 
 `rzdev` writes local copies to `OPENCODE_CONFIG_DIR`, otherwise `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`. It backs up changed configuration and plugin files under `.install-backups/<timestamp>/`. It does not remove unrelated files. APM uses its own global locations.
 
@@ -62,7 +64,7 @@ The workflow pushes the version commit to `master`, so the repository must allow
 ### Release flow
 
 1. Land package or installer fixes on `master`; keep the root `package.json` version at the intended release version (`0.0.1` for the first release).
-2. Run `npm test`, `npm pack --dry-run --json`, and a local archive smoke check with `npx --package ./rozsazoltan-dev-<version>.tgz rzdev install --dry-run`.
+2. Run `pnpm test`, `npm pack --dry-run --json`, and a local archive smoke check with `npx --package ./rozsazoltan-dev-<version>.tgz rzdev install --dry-run`.
 3. Configure the npm trusted publisher and confirm the repository allows workflow commits to `master`.
 4. Run the `Publish @rozsazoltan/dev` workflow from `master`; choose `current` to publish the prepared `0.0.1`, or `patch`, `minor`, or `major` to bump it.
 5. Check the resulting `dev-vX.Y.Z` tag and npm version (`npm view @rozsazoltan/dev version`), then test `pnpx @rozsazoltan/dev install --dry-run`.
@@ -80,9 +82,9 @@ Before running the first publish, verify the remaining release gates:
 
 | Path | Contents |
 | --- | --- |
-| `bin/` / `src/` | `rzdev` CLI and cross-platform installer logic |
+| `bin/` / `src/` | `rzdev` CLI build output and TypeScript installer sources |
 | `config/` | OpenCode setup, OpenCode Desktop config, AGENTS instructions, DCP and OMO-Slim configuration |
-| `plugins/` | First-party OpenCode plugins, copied to `bundled-plugins/` and registered by `rzdev install` |
+| `plugins/` | First-party OpenCode plugins (TypeScript sources and Rolldown `dist/`), copied to `bundled-plugins/` and registered by `rzdev install` |
 | `presets/*/apm.yml` | Global and project APM presets |
 | `packages/` | CLI packages (currently `gwt`) |
 | `scripts/` | Local helpers, including the OpenCode Desktop PowerShell helper |

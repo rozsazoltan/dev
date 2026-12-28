@@ -4,18 +4,19 @@
   "description": "Merge explicit Markdown instruction sources into one OpenCode V2 system context block.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": "./dist/index.mjs",
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
-    "src",
-    "gui",
+    "dist",
+    "gui/plugin.toml",
+    "gui/init.js",
     "examples",
     "instructions",
     "README.md"
   ],
   "scripts": {
-    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -26,7 +27,7 @@
     "typescript": "^5.9.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.6.0"
   },
   "keywords": [
     "opencode",

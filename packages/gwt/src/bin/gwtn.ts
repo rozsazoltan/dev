@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { switchWithCode } from '../src/commands.mjs';
-import { printHelp, wantsHelp } from '../src/help.mjs';
+import { switchWithCode } from '../commands.ts';
+import { printHelp, wantsHelp } from '../help.ts';
 
 const args = process.argv.slice(2);
 if (wantsHelp(args)) {

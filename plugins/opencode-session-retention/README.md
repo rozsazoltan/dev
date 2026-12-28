@@ -94,10 +94,12 @@ Plugin log output does not reach `opencode.log`, so the plugin ships a tool:
 
 ## Verification
 
+From the repository root:
+
 ```bash
-npm install
-npm run typecheck
-npm test
+pnpm install
+pnpm --filter @rozsazoltan/opencode-session-retention typecheck
+pnpm --filter @rozsazoltan/opencode-session-retention test
 ```
 
 34 tests cover duration parsing, option validation, the exact inactivity boundary, UTC-independent

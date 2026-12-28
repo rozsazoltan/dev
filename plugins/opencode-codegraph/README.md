@@ -80,7 +80,7 @@ until you connect it.
 
 ## Verification
 
-- Run `npm run typecheck` and `npm test` to validate the plugin.
+- From the repository root, run `pnpm --filter @rozsazoltan/opencode-codegraph typecheck` and `pnpm --filter @rozsazoltan/opencode-codegraph test` to validate the plugin.
 
 ## CLI discovery
 

@@ -31,3 +31,12 @@ plugins/opencode-codegraph/node_modules/
 plugins/opencode-mariadb/node_modules/
 plugins/opencode-session-retention/node_modules/
 plugins/opencode-shell/node_modules/
+
+# TypeScript / Rolldown build outputs
+/node_modules/
+/bin/rzdev.mjs
+/scripts/sync-mariadb.mjs
+/packages/gwt/bin/
+/plugins/*/dist/
+/plugins/opencode-mariadb/cli.mjs
+/plugins/opencode-instructions/gui/init.js

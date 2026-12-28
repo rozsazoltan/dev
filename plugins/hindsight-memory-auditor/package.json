@@ -4,15 +4,15 @@
   "description": "OpenCode V2 plugin and primary agent that audits and safely maintains one Hindsight memory bank.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs"
   },
   "files": [
-    "src",
+    "dist",
     "agent",
     "README.md"
   ],
   "scripts": {
-    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

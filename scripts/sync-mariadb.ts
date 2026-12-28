@@ -11,7 +11,7 @@ if (args.length > 1 || (args.length && args[0] !== '--check')) {
   throw new Error('Usage: node scripts/sync-mariadb.mjs [--check]')
 }
 
-async function download(url) {
+async function download(url: string): Promise<Response> {
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
   return response

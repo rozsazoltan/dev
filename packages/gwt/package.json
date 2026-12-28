@@ -15,11 +15,10 @@
   },
   "files": [
     "bin",
-    "src",
     "README.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.6.0"
   },
   "keywords": [
     "worktrunk",
@@ -31,5 +30,9 @@
     "type": "git",
     "url": "git+https://github.com/rozsazoltan/dev.git",
     "directory": "packages/gwt"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "prepack": "node --experimental-strip-types ../../scripts/build.ts"
   }
 }

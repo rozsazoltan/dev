@@ -92,13 +92,13 @@ Published versions: [npm](https://www.npmjs.com/package/@rozsazoltan/opencode-sh
 
 ## Contributing
 
-Use Node 24 and npm to install dependencies and run the existing checks:
+Use Node 24 and pnpm from the repository root to install dependencies and run the existing checks:
 
 ```sh
-npm ci
-npm run typecheck
-npm test
-npm pack --dry-run
+pnpm install
+pnpm --filter @rozsazoltan/opencode-shell typecheck
+pnpm --filter @rozsazoltan/opencode-shell test
+pnpm build
 ```
 
 This repository loads `src/dev` as `opencode-shell-dev` and disables the installed plugin. To use it from another project, set `"plugins": ["-opencode-shell", "/absolute/path/opencode-shell/src/dev"]` in that project's `opencode.jsonc`.

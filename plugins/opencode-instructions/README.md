@@ -27,11 +27,7 @@ The plugin also registers the `/instructions` command. It asks the model to prin
 
 ## Install from shared monorepo
 
-After this package is committed to `rozsazoltan/dev/plugins/opencode-instructions`, add its package through the OpenCode V2 plugin manager:
-
-```bash
-opencode plugin add 'github:rozsazoltan/dev#master::path:plugins/opencode-instructions'
-```
+The root `@rozsazoltan/dev` installer copies this package's compiled `dist/` into `bundled-plugins/`. For a standalone package install, run `pnpm install && pnpm build` at the repository root first and reference the local package directory. Git-subdirectory installs require the selected commit to contain the built `dist/` directory.
 
 The package is separate from APM's `plugin.json` bundles. **Do not assume `apm install` will install an executable OpenCode V2 server plugin.**
 
@@ -124,17 +120,19 @@ The plugin injects configured Markdown as model instructions. Configure **truste
 
 ## Development and validation
 
+From the repository root:
+
 ```bash
-cd plugins/opencode-instructions
-npm install
-npm test
-npm run typecheck
+pnpm install
+pnpm build
+pnpm --filter @rozsazoltan/opencode-instructions typecheck
+pnpm --filter @rozsazoltan/opencode-instructions test
 opencode plugin list
 ```
 
-Unit tests run under Node.js 22+. Runtime needs the OpenCode version whose API exposes `@opencode/plugin` and `ctx.session.hook("context", ...)` (OpenCode V2).
+Unit tests run under Node.js 22.6+. Runtime needs the OpenCode version whose API exposes `@opencode/plugin` and `ctx.session.hook("context", ...)` (OpenCode V2).
 
-The GUI export loads `gui/plugin.toml` (OpenCode Rune/Psychoscript plugin format, contract 1.20) with `gui/init.js`; there is no GUI build step. The folder is included in the package as-is.
+The GUI export loads `gui/plugin.toml` (OpenCode Rune/Psychoscript plugin format, contract 1.20) with `gui/init.js`, compiled from `gui/init.ts` by Rolldown during `pnpm build`.
 
 Local checks do not verify remote Git-subdirectory loading or live OpenCode Desktop interaction.
 

@@ -94,9 +94,11 @@ cannot be promoted.
 intended for an independent scheduler. The CLI reads its two switches from its own flags, so it needs
 no plugin options file:
 
+After `pnpm build`, from the repository root:
+
 ```sh
-node --experimental-strip-types src/purge-cli.ts --temporary-memory                     # dry run
-node --experimental-strip-types src/purge-cli.ts --temporary-memory --temporary-cleanup --apply
+node plugins/orchestration-core/dist/purge-cli.mjs --temporary-memory                     # dry run
+node plugins/orchestration-core/dist/purge-cli.mjs --temporary-memory --temporary-cleanup --apply
 ```
 
 Deletion only touches documents tagged `type:temporary-memory` whose `expires_at` has passed; a
@@ -202,9 +204,11 @@ scopes, not a sandbox.
 
 ## Development
 
+From the repository root:
+
 ```bash
-npm install
-npm run typecheck
-npm test
-npm run purge-temporary
+pnpm install
+pnpm --filter @rozsazoltan/opencode-orchestration-core typecheck
+pnpm --filter @rozsazoltan/opencode-orchestration-core test
+pnpm --filter @rozsazoltan/opencode-orchestration-core purge-temporary
 ```
