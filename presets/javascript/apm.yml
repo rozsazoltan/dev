@@ -1,6 +1,6 @@
 name: dev-javascript
 version: 1.0.0
-description: JavaScript and TypeScript tooling.
+description: JavaScript, TypeScript, Tailwind CSS, Vitest and frontend tooling skills.
 author: rozsazoltan
 targets:
 - opencode
@@ -8,6 +8,8 @@ dependencies:
   apm:
   - antfu/skills/skills/antfu
   - antfu/skills/skills/vite
-  - antfu/skills/skills/vitest
   - antfu/skills/skills/pnpm
+  - rozsazoltan/primitives/skills/javascript-typescript
+  - rozsazoltan/primitives/skills/tailwindcss
+  - rozsazoltan/primitives/skills/vitest
   mcp: []

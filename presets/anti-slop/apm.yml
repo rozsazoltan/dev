@@ -11,4 +11,5 @@ dependencies:
     - cursor/plugins/cursor-team-kit/skills/deslop
     - blader/humanizer
     - nutlope/hallmark/skills/hallmark
+    - rozsazoltan/primitives/skills/unslop-anything
   mcp: []
