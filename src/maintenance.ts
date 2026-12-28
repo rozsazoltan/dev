@@ -1,16 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import {
-  chmodSync, constants, copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync,
-  readlinkSync, realpathSync, renameSync, statSync, writeFileSync,
-} from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { backupPath, ignored, privateDir, secret, stage, swap } from './migration-backup.ts';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { rejectLinks } from './install.ts';
-
-const privateDir = { mode: 0o700 };
-const secret = (name: string) => name.toLowerCase() === '.secrets';
-const ignored = (name: string) => ['node_modules', '.install-backups', '.git'].includes(name.toLowerCase()) ||
-  /^\..+\.rzdev-[a-f0-9]{32}$/i.test(name);
+import { apmDirectories, lstatOrNull, rejectLinks } from './paths.ts';
 
 type LinkBase = 'config' | 'home';
 
@@ -18,16 +11,6 @@ interface LinkEntry {
   base: LinkBase;
   root: string;
   path: string;
-}
-
-function lstatOrNull(path: string): ReturnType<typeof lstatSync> | null {
-  try {
-    return lstatSync(path);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
-    throw error;
-  }
 }
 
 function isWithin(parent: string, child: string): boolean {
@@ -88,8 +71,9 @@ function discoverLinks(directory: string, homeDir: string): { root: string; link
   }
 
   visit('config', root, root);
-  inspectProtected(join(home, '.agents', 'skills'), home);
-  inspectProtected(join(home, '.config', 'opencode', 'commands'), join(home, '.config'));
+  const { skills, commands } = apmDirectories(home);
+  inspectProtected(skills, home);
+  inspectProtected(commands, dirname(dirname(commands)));
   return { root, links };
 }
 
@@ -97,54 +81,6 @@ export function inspectLinks(directory: string, homeDir: string = homedir()): st
   const { root, links } = discoverLinks(directory, homeDir);
   if (!links.length) console.log(`No configuration links found: ${root}`);
   return links.map((link) => link.path);
-}
-
-function stage(source: string, destination: string, dryRun: boolean, copySecrets: boolean, parents: Set<string>): void {
-  if (secret(basename(source)) && !copySecrets) {
-    console.log('Skipping .secrets; provision credentials locally or use --copy-secrets.');
-    return;
-  }
-  const target = realpathSync(source);
-  if (!copySecrets && target.split(/[\\/]/).some(secret)) throw new Error('Secret target requires --copy-secrets.');
-  const stat = statSync(target);
-  if (stat.isFile()) {
-    if (!dryRun) {
-      copyFileSync(target, destination, constants.COPYFILE_EXCL);
-      chmodSync(destination, stat.mode & 0o700);
-    }
-    return;
-  }
-  if (!stat.isDirectory() || parents.has(target)) throw new Error(`Unsupported or cyclic link: ${source}`);
-  if (!dryRun) mkdirSync(destination, privateDir);
-  parents.add(target);
-  for (const name of readdirSync(target)) {
-    if (!ignored(name)) stage(join(target, name), join(destination, name), dryRun, copySecrets, parents);
-  }
-  parents.delete(target);
-}
-
-function backupPath(root: string, id: string): string {
-  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid migration ID.');
-  return join(dirname(root), `.${basename(root)}.rzdev-${id}`);
-}
-
-// Keep both versions. Undo successful renames in reverse order if any swap fails.
-function swap(paths: string[], backup: string, restoring: boolean): void {
-  const moves: [string, string][] = [];
-  function move(from: string, to: string): void {
-    if (lstatSync(to, { throwIfNoEntry: false })) throw new Error(`Destination already exists: ${to}`);
-    renameSync(from, to);
-    moves.push([to, from]);
-  }
-  try {
-    paths.forEach((path, i) => {
-      move(path, join(backup, `${restoring ? 'local' : 'link'}-${i}`));
-      move(join(backup, `${restoring ? 'link' : 'stage'}-${i}`), path);
-    });
-  } catch (error) {
-    for (const [from, to] of moves.reverse()) renameSync(from, to);
-    throw error;
-  }
 }
 
 export function migrate(directory: string, dryRun: boolean, copySecrets: boolean, homeDir: string = homedir()): void {
@@ -188,10 +124,26 @@ export function migrate(directory: string, dryRun: boolean, copySecrets: boolean
   console.log('Review host-specific paths, then run rzdev update and rzdev doctor.');
 }
 
-function allowedHomePath(relPath: string): boolean {
-  const normalized = relPath.split(/[\\/]/).join('/');
-  return normalized === '.agents' || normalized.startsWith('.agents/') ||
-    normalized === '.config/opencode' || normalized.startsWith('.config/opencode/');
+function restorePath(raw: unknown, root: string, home: string): string {
+  // Legacy backups stored plain paths relative to the configuration directory.
+  const entry = typeof raw === 'string' ? { base: 'config', path: raw } : raw;
+  if (!entry || typeof entry !== 'object' || !('base' in entry) || !('path' in entry) ||
+      (entry.base !== 'config' && entry.base !== 'home') || typeof entry.path !== 'string') {
+    throw new Error('Invalid migration path.');
+  }
+  const anchor = entry.base === 'home' ? home : root;
+  const path = resolve(anchor, entry.path);
+  if (isAbsolute(entry.path) || entry.path.split(/[\\/]/).includes('..') || relative(anchor, path) !== entry.path) {
+    throw new Error('Invalid migration path.');
+  }
+  let stop = root;
+  if (entry.base === 'home') {
+    const directory = Object.values(apmDirectories(home)).find((dir) => isWithin(dirname(dir), path));
+    if (!directory) throw new Error('Invalid migration path.');
+    stop = dirname(dirname(directory));
+  }
+  rejectLinks(path, stop);
+  return path;
 }
 
 export function restore(directory: string, id: string, dryRun: boolean, homeDir: string = homedir()): void {
@@ -203,30 +155,7 @@ export function restore(directory: string, id: string, dryRun: boolean, homeDir:
   const entries: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
   if (!Array.isArray(entries) || !entries.length) throw new Error('Invalid migration backup.');
   const paths = entries.map((raw, i) => {
-    let base: LinkBase = 'config';
-    let relPath: string;
-    if (typeof raw === 'string') {
-      relPath = raw;
-    } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      const entry = raw as Record<string, unknown>;
-      if ((entry.base === 'config' || entry.base === 'home') && typeof entry.path === 'string') {
-        base = entry.base;
-        relPath = entry.path;
-      } else {
-        throw new Error('Invalid migration path.');
-      }
-    } else {
-      throw new Error('Invalid migration path.');
-    }
-    const anchor = base === 'home' ? home : root;
-    if (isAbsolute(relPath) || relPath.split(/[\\/]/).includes('..') || relative(anchor, resolve(anchor, relPath)) !== relPath) {
-      throw new Error('Invalid migration path.');
-    }
-    if (base === 'home' && !allowedHomePath(relPath)) throw new Error('Invalid migration path.');
-    const path = resolve(anchor, relPath);
-    const sepPos = relPath.split(/[\\/]/);
-    const stop = base === 'home' ? (sepPos[0] === '.agents' ? home : join(home, '.config')) : root;
-    rejectLinks(path, stop);
+    const path = restorePath(raw, root, home);
     if (!lstatSync(join(backup, `link-${i}`)).isSymbolicLink()) throw new Error('Missing original link.');
     console.log(`${dryRun ? '[dry-run] ' : ''}Restore link: ${path}`);
     return path;
