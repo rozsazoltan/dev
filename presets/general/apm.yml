@@ -1,6 +1,6 @@
 name: dev-general
 version: 1.0.0
-description: Skills for writing instructions, planning work, repository reconnaissance, creating or maintaining skills and building MCP servers.
+description: Skills for agent workflows, communication, architecture, writing instructions, planning work, repository reconnaissance, creating or maintaining skills and building MCP servers.
 author: rozsazoltan
 targets:
 - opencode
@@ -13,4 +13,8 @@ dependencies:
   - anthropics/skills/skills/skill-creator
   - rozsazoltan/primitives/skills/stack-skill-updater
   - anthropics/skills/skills/mcp-builder
+  - rozsazoltan/primitives/skills/architecture-designer
+  - rozsazoltan/primitives/skills/caveman-skills
+  - rozsazoltan/primitives/skills/mengto-codex
+  - rozsazoltan/primitives/skills/mengto-workflow
   mcp: []
