@@ -292,6 +292,75 @@ test('broken links prevent partial migration; update preserves personal files', 
   assert.ok(existsSync(join(configDir, 'bundled-plugins', 'opencode-shell', 'dist', 'index.mjs')));
 });
 
+test('migrate discovers APM skill and command links outside the config directory', t => {
+  const { base, configDir, homeDir, shared, run } = migrationFixture(t);
+  mkdirSync(configDir);
+  mkdirSync(join(homeDir, '.agents'), { recursive: true });
+  const sharedSkills = join(shared, 'skills');
+  mkdirSync(sharedSkills);
+  writeFileSync(join(sharedSkills, 'skill.md'), 'skill');
+  const skillLink = join(homeDir, '.agents', 'skills');
+  symlinkSync(sharedSkills, skillLink, 'junction');
+  const sharedCommands = join(shared, 'commands');
+  mkdirSync(sharedCommands);
+  writeFileSync(join(sharedCommands, 'worktrees.md'), 'command');
+  mkdirSync(join(homeDir, '.config', 'opencode'), { recursive: true });
+  const commandLink = join(homeDir, '.config', 'opencode', 'commands');
+  symlinkSync(sharedCommands, commandLink, 'junction');
+
+  const before = readdirSync(base);
+  assert.equal(run('doctor', '--dry-run').status, 1);
+  const preview = run('migrate', '--dry-run');
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /skills/);
+  assert.match(preview.stdout, /commands/);
+  assert.deepEqual(readdirSync(base), before);
+  assert.ok(lstatSync(skillLink).isSymbolicLink());
+
+  const result = run('migrate');
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(lstatSync(skillLink).isDirectory());
+  assert.ok(lstatSync(commandLink).isDirectory());
+  assert.equal(readFileSync(join(skillLink, 'skill.md'), 'utf8'), 'skill');
+  assert.equal(readFileSync(join(commandLink, 'worktrees.md'), 'utf8'), 'command');
+  assert.equal(readFileSync(join(sharedSkills, 'skill.md'), 'utf8'), 'skill');
+  assert.equal(run('doctor', '--dry-run').status, 0);
+  assert.equal(run('update', '--dry-run').status, 0);
+
+  const id = result.stdout.match(/rzdev restore ([a-f0-9]{32})/)[1];
+  assert.equal(run('restore', id, '--dry-run').status, 0);
+  assert.ok(lstatSync(skillLink).isDirectory());
+  assert.equal(run('restore', id).status, 0);
+  assert.ok(lstatSync(skillLink).isSymbolicLink());
+  assert.ok(lstatSync(commandLink).isSymbolicLink());
+});
+
+test('migrate includes linked .agents and opencode parent directories', t => {
+  const { configDir, homeDir, shared, run } = migrationFixture(t);
+  mkdirSync(configDir);
+  mkdirSync(join(shared, 'agents', 'skills'), { recursive: true });
+  writeFileSync(join(shared, 'agents', 'skills', 'skill.md'), 'skill');
+  const agentsLink = join(homeDir, '.agents');
+  symlinkSync(join(shared, 'agents'), agentsLink, 'junction');
+  mkdirSync(join(shared, 'opencode', 'commands'), { recursive: true });
+  writeFileSync(join(shared, 'opencode', 'commands', 'worktrees.md'), 'command');
+  const opencodeLink = join(homeDir, '.config', 'opencode');
+  symlinkSync(join(shared, 'opencode'), opencodeLink, 'junction');
+
+  const result = run('migrate');
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(lstatSync(agentsLink).isDirectory());
+  assert.ok(lstatSync(opencodeLink).isDirectory());
+  assert.equal(readFileSync(join(agentsLink, 'skills', 'skill.md'), 'utf8'), 'skill');
+  assert.equal(readFileSync(join(opencodeLink, 'commands', 'worktrees.md'), 'utf8'), 'command');
+  assert.equal(readFileSync(join(shared, 'agents', 'skills', 'skill.md'), 'utf8'), 'skill');
+  assert.equal(readFileSync(join(shared, 'opencode', 'commands', 'worktrees.md'), 'utf8'), 'command');
+  const id = result.stdout.match(/rzdev restore ([a-f0-9]{32})/)[1];
+  assert.equal(run('restore', id).status, 0);
+  assert.ok(lstatSync(agentsLink).isSymbolicLink());
+  assert.ok(lstatSync(opencodeLink).isSymbolicLink());
+});
+
 test('linked credentials require opt-in and cannot redirect updates', t => {
   const { configDir, shared, run } = migrationFixture(t);
   mkdirSync(configDir);

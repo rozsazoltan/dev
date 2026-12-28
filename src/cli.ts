@@ -18,7 +18,7 @@ function printUsage(stream: (message: string) => void = console.log): void {
 
 Commands:
   install [--dry-run]      Install OpenCode configuration and global APM preset (Windows, WSL, Linux, macOS)
-  migrate [--copy-secrets] Replace configuration links with local copies
+  migrate [--copy-secrets] Replace configuration and APM links with local copies
   restore ID               Restore links and retain displaced local copies
   update                   Refresh bundled plugins and APM; keep existing configuration
   doctor                   Check links, MCP servers and plugins
