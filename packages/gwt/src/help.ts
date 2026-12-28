@@ -80,11 +80,12 @@ Runs git-wt list with the given arguments.
   -h, --help    show this help`,
 };
 
-export function wantsHelp(args) {
+export function wantsHelp(args: string[]): boolean {
   return args.some((arg) => arg === '-h' || arg === '--help');
 }
 
-export function printHelp(name) {
-  process.stdout.write(`${helpText[name]}\n`);
+export function printHelp(name: string): number {
+  const text = helpText[name as keyof typeof helpText];
+  process.stdout.write(`${text}\n`);
   return 0;
 }

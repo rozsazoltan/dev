@@ -4,16 +4,16 @@
   "description": "OpenCode V2 plugin that archives inactive sessions with a configurable, reversible retention policy.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs"
   },
   "files": [
-    "src",
+    "dist",
     "README.md",
     "config.schema.json"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@opencode/plugin": "2.2.7"

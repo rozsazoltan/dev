@@ -4,15 +4,15 @@
   "description": "OpenCode V2 plugin that initializes CodeGraph indexes for worktrees.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs"
   },
   "files": [
-    "src",
+    "dist",
     "README.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./test/plugin-loader.mjs --test test/*.test.mjs"
+    "test": "node --experimental-strip-types --import ./test/plugin-loader.ts --test test/*.test.ts"
   },
   "dependencies": {
     "@opencode/plugin": "2.2.7"

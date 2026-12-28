@@ -3,6 +3,35 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 
+declare const task: { wait(seconds: number): Promise<void> };
+
+interface InstructionFile {
+  path: string;
+  scope: string;
+  label: string;
+  exists?: boolean;
+  enabled?: boolean;
+}
+
+interface CapturedSession {
+  serverId: string;
+  sessionId: string;
+  directory: string;
+  key: string;
+}
+
+interface ViewingState {
+  file: InstructionFile;
+  content?: string;
+}
+
+interface InstructionSection {
+  title: string;
+  description: string;
+  scope: string;
+  files: InstructionFile[];
+}
+
 const RPC_ID = "rozsazoltan.opencode-instructions";
 const DIALOG_ID = "instructions";
 const TIMEOUT_S = 15;
@@ -49,7 +78,7 @@ const LIST = Object.freeze({ w: "full", gap: 16 });
 const BODY = Object.freeze({ w: "full", grow: 1, minH: 0, px: 16, gap: 16, scrollY: true });
 const FOOTER = Object.freeze({ w: "full", px: 16, pb: 16, gap: 8, align: "center", justify: "end" });
 
-function messageOf(error) {
+function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
     const type = "type" in error && typeof error.type === "string" ? error.type + ": " : "";
@@ -58,12 +87,12 @@ function messageOf(error) {
   return String(error);
 }
 
-function isUnavailable(error) {
+function isUnavailable(error: unknown): boolean {
   if (typeof error === "object" && error !== null && "type" in error && error.type === "rpc.unavailable") return true;
   return messageOf(error).includes("RPC is unavailable");
 }
 
-function failureOf(res) {
+function failureOf(res: any): string {
   const json = res && res.json;
   if (json && typeof json.message === "string" && json.message) return json.message;
   if (json && typeof json.error === "string" && json.error) return json.error;
@@ -72,7 +101,7 @@ function failureOf(res) {
   return "HTTP " + ((res && res.status) || 0);
 }
 
-function unavailableResponse(res) {
+function unavailableResponse(res: any): boolean {
   if (!res || res.ok) return false;
   const json = res.json;
   const text = [
@@ -86,7 +115,7 @@ function unavailableResponse(res) {
   return res.status === 404 || res.status === 503 || /unavailable/i.test(text);
 }
 
-function rpcOutput(res) {
+function rpcOutput(res: any): any {
   if (!res || res.ok !== true) throw new Error(failureOf(res));
   const json = res.json;
   if (json && typeof json === "object") {
@@ -97,7 +126,7 @@ function rpcOutput(res) {
   throw new Error("Empty server response");
 }
 
-module.exports = plugin.defineWindow((ctx) => {
+module.exports = plugin.defineWindow((ctx: any) => {
   const Dialogs = ctx.GetService("Dialog");
   const Server = ctx.GetService("Server");
   const Sessions = ctx.GetService("Sessions");
@@ -105,19 +134,19 @@ module.exports = plugin.defineWindow((ctx) => {
   const Links = ctx.GetService("Links");
   const changed = ctx.CreateSignal();
 
-  let files = [];
+  let files: InstructionFile[] = [];
   let builtin = true;
   let loading = false;
   let failure = "";
-  let busy;
-  let loaded;
-  let viewing;
+  let busy: string | undefined;
+  let loaded: CapturedSession | undefined;
+  let viewing: ViewingState | undefined;
   let readError = "";
   let request = 0;
   let writeRequest = 0;
   let viewRequest = 0;
 
-  function current() {
+  function current(): CapturedSession | undefined {
     const session = Sessions.Routed();
     if (!session || !session.serverId || !session.directory) return undefined;
     return {
@@ -128,7 +157,7 @@ module.exports = plugin.defineWindow((ctx) => {
     };
   }
 
-  function matches(left, right) {
+  function matches(left: CapturedSession | undefined, right: CapturedSession | undefined): boolean {
     return (
       !!left &&
       !!right &&
@@ -138,7 +167,7 @@ module.exports = plugin.defineWindow((ctx) => {
     );
   }
 
-  function rpc(method, input, captured) {
+  function rpc(method: string, input: any, captured: CapturedSession): Promise<any> {
     return Server.RpcAsync(RPC_ID, method, input, {
       server: captured.serverId,
       directory: captured.directory,
@@ -146,7 +175,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
   }
 
-  function ready() {
+  function ready(): boolean {
     const captured = current();
     return !!captured && matches(loaded, captured) && !loading && !failure && !busy;
   }
@@ -217,7 +246,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  async function toggle(file, enabled) {
+  async function toggle(file: InstructionFile, enabled: boolean): Promise<void> {
     const captured = current();
     if (!captured || !ready()) return;
     const writeID = ++writeRequest;
@@ -242,7 +271,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  async function toggleBuiltin(enabled) {
+  async function toggleBuiltin(enabled: boolean): Promise<void> {
     const captured = current();
     if (!captured || !ready()) return;
     const writeID = ++writeRequest;
@@ -267,7 +296,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  async function show(file) {
+  async function show(file: InstructionFile): Promise<void> {
     const captured = current();
     if (!captured || !matches(loaded, captured)) return;
     const viewID = ++viewRequest;
@@ -294,7 +323,7 @@ module.exports = plugin.defineWindow((ctx) => {
     changed.Fire();
   }
 
-  function tryOpenPath(path, captured, reasonBox) {
+  function tryOpenPath(path: unknown, captured: CapturedSession, reasonBox: { value: string }): boolean {
     if (typeof path !== "string" || !path) return false;
     try {
       if (System.OpenPath(path)) return true;
@@ -309,7 +338,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return false;
   }
 
-  async function edit(path, captured = current()) {
+  async function edit(path: string, captured = current()): Promise<void> {
     if (!captured) return;
     const reasonBox = { value: "" };
     try {
@@ -326,7 +355,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  async function remove(file) {
+  async function remove(file: InstructionFile): Promise<void> {
     const captured = current();
     if (!captured || !ready()) return;
     const confirmed = await Dialogs.ConfirmAsync({
@@ -358,7 +387,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  async function create(scope) {
+  async function create(scope: string): Promise<void> {
     const captured = current();
     if (!captured || !matches(loaded, captured)) return;
     const name = await Dialogs.PromptAsync({
@@ -415,7 +444,7 @@ module.exports = plugin.defineWindow((ctx) => {
     changed.Fire();
   }
 
-  function renderFileRow(file) {
+  function renderFileRow(file: InstructionFile): any {
     const title = file.label + (file.exists ? "" : " \u00b7 missing");
     const controls = [
       ui.button({
@@ -458,7 +487,7 @@ module.exports = plugin.defineWindow((ctx) => {
         label: file.label,
         checked: file.enabled,
         disabled: !ready() || (file.scope === "builtin" && !builtin),
-        onChange: (event) => void toggle(file, event.checked),
+        onChange: (event: { checked: boolean }) => void toggle(file, event.checked),
       }),
     );
     return ui.settingsRow(
@@ -471,7 +500,7 @@ module.exports = plugin.defineWindow((ctx) => {
     );
   }
 
-  function renderSection(group) {
+  function renderSection(group: InstructionSection): any {
     const children = [
       ui.row(SECTION_HEAD, { key: "head" }, [
         ui.text(group.title, SECTION_TITLE, { key: "title" }),
@@ -502,7 +531,7 @@ module.exports = plugin.defineWindow((ctx) => {
             label: "Use built-in instructions",
             checked: builtin,
             disabled: !ready(),
-            onChange: (event) => void toggleBuiltin(event.checked),
+            onChange: (event: { checked: boolean }) => void toggleBuiltin(event.checked),
           }),
         ]),
       );
@@ -520,7 +549,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return ui.col(SECTION, { key: "section-" + group.scope }, children);
   }
 
-  function renderList(view) {
+  function renderList(view: any): any[] {
     const body = [];
     if (failure) body.push(ui.text(failure, ERROR, { key: "failure", role: "alert" }));
     if (loading) body.push(ui.text("Loading instruction files\u2026", NOTE, { key: "loading", role: "status" }));
@@ -536,7 +565,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return body;
   }
 
-  function renderPreview(view) {
+  function renderPreview(view: any): any[] {
     if (readError) return [ui.text(readError, ERROR, { key: "read-error", role: "alert" })];
     if (!viewing || viewing.content === undefined) {
       return [ui.text("Loading\u2026", NOTE, { key: "read-loading", role: "status" })];
@@ -548,7 +577,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ];
   }
 
-  function renderDialog(view) {
+  function renderDialog(view: any): any {
     return view.Memo("instructions-dialog", changed.Version(), () => {
       const viewingFile = viewing !== undefined;
       const bodyChildren = viewingFile ? renderPreview(view) : renderList(view);
@@ -582,7 +611,7 @@ module.exports = plugin.defineWindow((ctx) => {
         [
           ui.dialogHeader({
             key: "header",
-            title: viewingFile ? viewing.file.label : "Instruction files",
+            title: viewingFile && viewing ? viewing.file.label : "Instruction files",
             description: viewingFile ? undefined : DIALOG_DESCRIPTION,
           }),
           ui.col(BODY, { key: "body" }, bodyChildren),
@@ -604,7 +633,7 @@ module.exports = plugin.defineWindow((ctx) => {
     id: "instructions-trigger",
     at: "session.header",
     order: 11,
-    render: (view, props) => {
+    render: (view: any, props: any) => {
       const session = Sessions.Get(props.sessionId || "") || Sessions.Routed();
       if (session == null) return undefined;
       const version = session.serverId + ":" + session.id;

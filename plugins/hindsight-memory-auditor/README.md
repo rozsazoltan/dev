@@ -167,8 +167,10 @@ use; registering directly keeps the tools reachable while the guard stays strict
 
 ## Development
 
+From the repository root:
+
 ```bash
-npm install
-npm run typecheck
-npm test
+pnpm install
+pnpm --filter @rozsazoltan/opencode-hindsight-memory-auditor typecheck
+pnpm --filter @rozsazoltan/opencode-hindsight-memory-auditor test
 ```

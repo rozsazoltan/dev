@@ -1,11 +1,17 @@
 import { spawn } from 'node:child_process';
 
-const signalExitCodes = {
+const signalExitCodes: Partial<Record<NodeJS.Signals, number>> = {
   SIGINT: 130,
   SIGTERM: 143,
 };
 
-function capture(binary, args) {
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+}
+
+function capture(binary: string, args: string[]): Promise<string | null> {
   return new Promise((resolve) => {
     const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'ignore'] });
     let output = '';
@@ -19,12 +25,12 @@ function capture(binary, args) {
   });
 }
 
-function parseVersion(text) {
+function parseVersion(text: string): number[] | null {
   const match = /(\d+)\.(\d+)\.(\d+)/.exec(text);
   return match ? match.slice(1, 4).map(Number) : null;
 }
 
-function isNewer(latest, current) {
+function isNewer(latest: number[], current: number[]): boolean {
   for (let i = 0; i < 3; i += 1) {
     if (latest[i] !== current[i]) {
       return latest[i] > current[i];
@@ -33,7 +39,7 @@ function isNewer(latest, current) {
   return false;
 }
 
-async function warnIfOutdated(binary) {
+async function warnIfOutdated(binary: string): Promise<void> {
   const installedOutput = await capture(binary, ['--version']);
   if (!installedOutput) {
     return;
@@ -51,7 +57,7 @@ async function warnIfOutdated(binary) {
   );
 }
 
-export async function runGitWt(args) {
+export async function runGitWt(args: string[]): Promise<number> {
   const binary = process.env.GIT_WT_BIN || process.env.WORKTRUNK_BIN || 'git-wt';
   const informational = args.some((arg) => ['-h', '--help', '-V', '--version'].includes(arg));
   const shellInit = args[0] === 'config' && args[1] === 'shell' && args[2] === 'init';
@@ -66,7 +72,7 @@ export async function runGitWt(args) {
     const child = spawn(binary, args, { stdio: 'inherit' });
 
     child.on('error', (error) => {
-      if (error.code === 'ENOENT') {
+      if (errorCode(error) === 'ENOENT') {
         console.error(missingWorktrunkMessage());
       } else {
         console.error(`gwt: failed to run ${binary}: ${error.message}`);
@@ -80,7 +86,7 @@ export async function runGitWt(args) {
   });
 }
 
-export function missingWorktrunkMessage(platform = process.platform) {
+export function missingWorktrunkMessage(platform: string = process.platform): string {
   const windows = platform === 'win32';
   const config = windows
     ? 'worktrunk = { version = "latest", workflow = "release.yaml", postinstall = "git-wt config plugins opencode install --yes" }'

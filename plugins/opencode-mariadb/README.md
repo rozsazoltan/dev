@@ -6,7 +6,7 @@ Use this unpublished package from a trusted, stable checkout. It provides a Guar
 
 Use Node.js 22.6 or newer. Install a compatible MariaDB Shell distribution with MCP and `mariadb-lsp` support on each host. The classic `mariadb` SQL client is not sufficient. Make the native tools available on `PATH` or set `MARIADB_SHELL_BIN` and `MARIADB_LSP_BIN` to absolute executable paths.
 
-The CLI uses only Node built-ins. For the local Guard, run `npm ci --ignore-scripts` in `plugins/opencode-mariadb` to install the pinned OpenCode SDK. Developers can then run `npm run typecheck` and `npm test` there.
+The CLI uses only Node built-ins. From the repository root, run `pnpm install && pnpm build` to generate `cli.mjs` and install the pinned OpenCode SDK. From `plugins/opencode-mariadb`, run `pnpm typecheck` and `pnpm test`.
 
 From the repository root, set the package directory for the process that starts OpenCode. Use the host's own paths, even when sharing a checkout.
 
@@ -44,6 +44,6 @@ The templates invoke `node <package-directory>/cli.mjs mcp` and `node <package-d
 
 ## Updating the upstream Guard
 
-From the repository root, run `node scripts/sync-mariadb.mjs --check` to compare against upstream without writing. Omit `--check` to update `vendor/cli-guard.ts` and the commit and SHA-256 in `NOTICE`. Set `MARIADB_GUARD_REVISION` to a full commit SHA to reproduce a specific version. Unrelated upstream commits do not move the pin.
+From the repository root, run `pnpm build` once, then `node scripts/sync-mariadb.mjs --check` to compare against upstream without writing. Omit `--check` to update `vendor/cli-guard.ts` and the commit and SHA-256 in `NOTICE`. Set `MARIADB_GUARD_REVISION` to a full commit SHA to reproduce a specific version. Unrelated upstream commits do not move the pin.
 
 The **Sync MariaDB Guard** workflow runs daily at 05:17 UTC or manually on the default branch. It tests changed code with read-only permissions. A separate job proposes the verified revision for review; enable GitHub Actions pull request creation in repository settings. Local adapters, launchers and APM skills are outside this sync.

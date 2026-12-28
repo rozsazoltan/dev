@@ -6,23 +6,21 @@
   "license": "GPL-2.0-only",
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./dist/index.mjs"
   },
   "bin": {
     "opencode-mariadb": "./cli.mjs"
   },
   "files": [
-    "index.ts",
-    "guard.ts",
-    "vendor/cli-guard.ts",
+    "dist",
     "cli.mjs",
-    "runtime.mjs",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "README.md"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit --skipLibCheck --allowImportingTsExtensions --module nodenext --target es2022 --strict index.ts",
-    "test": "node --experimental-strip-types --test test/*.test.mjs"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@opencode/plugin": "2.2.7"

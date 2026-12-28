@@ -23,16 +23,69 @@ const CONFIG_ITEMS = [
   'oh-my-opencode-slim',
 ];
 
-function lstatOrNull(path) {
+type Log = (message: string) => void;
+
+interface InstallStats {
+  added: number;
+  updated: number;
+  unchanged: number;
+  conflicts: number;
+  skipped: number;
+  backups: number;
+}
+
+interface InstallContext {
+  targetDir: string;
+  backupRoot: string;
+  dryRun: boolean;
+  log: Log;
+  warn: Log;
+  stats: InstallStats;
+  platform?: string;
+}
+
+interface InstallOptions {
+  sourceDir?: string;
+  platform?: string;
+  homeDir?: string;
+  configDir?: string;
+  appDataDir?: string;
+  profilePath?: string | null;
+  dryRun?: boolean;
+  log?: Log;
+  warn?: Log;
+  now?: Date;
+}
+
+interface PluginDependencyOptions {
+  sourceDir?: string;
+  homeDir?: string;
+  configDir?: string;
+  dryRun?: boolean;
+  log?: Log;
+}
+
+interface WalkedFile {
+  source: string;
+  relative: string;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+}
+
+function lstatOrNull(path: string): ReturnType<typeof lstatSync> | null {
   try {
     return lstatSync(path);
   } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') return null;
     throw error;
   }
 }
 
-function isFile(path) {
+function isFile(path: string): boolean {
   try {
     return statSync(path).isFile();
   } catch {
@@ -40,8 +93,8 @@ function isFile(path) {
   }
 }
 
-function warnMissingSecrets(configPath, configDir, warn) {
-  let config;
+function warnMissingSecrets(configPath: string, configDir: string, warn: Log): void {
+  let config: string;
   try {
     config = readFileSync(configPath, 'utf8');
   } catch {
@@ -49,7 +102,7 @@ function warnMissingSecrets(configPath, configDir, warn) {
     return;
   }
 
-  const names = new Set();
+  const names = new Set<string>();
   // Match JSON strings before comments so URLs and commented-out settings are handled correctly.
   for (const [token] of config.matchAll(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)) {
     if (!token.startsWith('"')) continue;
@@ -63,7 +116,7 @@ function warnMissingSecrets(configPath, configDir, warn) {
       const file = statSync(path);
       if (file.isFile() && file.size > 0) continue;
     } catch (error) {
-      if (error.code !== 'ENOENT') {
+      if (errorCode(error) !== 'ENOENT') {
         warn(`Warning: cannot check secret file: ${path}`);
         continue;
       }
@@ -72,22 +125,22 @@ function warnMissingSecrets(configPath, configDir, warn) {
   }
 }
 
-function isSameContent(source, destination) {
-  const digest = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+function isSameContent(source: string, destination: string): boolean {
+  const digest = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
   return digest(source) === digest(destination);
 }
 
-function stampNow(date = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0');
+function stampNow(date: Date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-function writeAction(log, dryRun, action, value) {
+function writeAction(log: Log, dryRun: boolean, action: string, value: string): void {
   log(`${dryRun ? '[dry-run] ' : ''}${action}: ${value}`);
 }
 
-function walkFiles(directory, base = directory) {
-  const files = [];
+function walkFiles(directory: string, base: string = directory): WalkedFile[] {
+  const files: WalkedFile[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) {
@@ -100,11 +153,11 @@ function walkFiles(directory, base = directory) {
   return files;
 }
 
-export function resolveConfigDir(homeDir = homedir(), env = process.env) {
+export function resolveConfigDir(homeDir: string = homedir(), env: NodeJS.ProcessEnv = process.env): string {
   return env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'opencode');
 }
 
-function resolveWindowsProfile(homeDir, env = process.env) {
+function resolveWindowsProfile(homeDir: string, env: NodeJS.ProcessEnv = process.env): string {
   if (env.DEV_POWERSHELL_PROFILE) return env.DEV_POWERSHELL_PROFILE;
   const fromPowerShell = process.platform === 'win32'
     ? readCommand('powershell.exe', [
@@ -122,7 +175,7 @@ function resolveWindowsProfile(homeDir, env = process.env) {
   return candidates.find((path) => existsSync(path)) || candidates[0];
 }
 
-function rejectLinks(path, root) {
+function rejectLinks(path: string, root: string): void {
   for (let current = resolve(path); ; current = dirname(current)) {
     if (lstatOrNull(current)?.isSymbolicLink()) {
       throw new Error(`Preserving existing symlink: ${current}. Migrate it manually before installing.`);
@@ -131,7 +184,7 @@ function rejectLinks(path, root) {
   }
 }
 
-function installFile(source, destination, relativePath, context) {
+function installFile(source: string, destination: string, relativePath: string, context: InstallContext): void {
   const { backupRoot, dryRun, log, warn, stats } = context;
   rejectLinks(dirname(destination), context.targetDir);
   const destinationStat = lstatOrNull(destination);
@@ -167,7 +220,7 @@ function installFile(source, destination, relativePath, context) {
   stats.added++;
 }
 
-function installConfigItem(source, destination, relativePath, context) {
+function installConfigItem(source: string, destination: string, relativePath: string, context: InstallContext): void {
   const { log, warn, stats } = context;
   const sourceStat = lstatOrNull(source);
   if (!sourceStat) {
@@ -189,7 +242,18 @@ function installConfigItem(source, destination, relativePath, context) {
   installFile(source, destination, relativePath, context);
 }
 
-function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryRun, log, warn, stats, stamp }) {
+interface WindowsProfileContext {
+  sourceDir: string;
+  configDir: string;
+  profilePath: string | null;
+  dryRun: boolean;
+  log: Log;
+  warn: Log;
+  stats: InstallStats;
+  stamp: string;
+}
+
+function updateWindowsProfile(context: InstallContext, { sourceDir, configDir, profilePath, dryRun, log, warn, stats, stamp }: WindowsProfileContext): void {
   const helperSource = join(sourceDir, 'scripts', 'opencode-desktop.ps1');
   if (!isFile(helperSource)) {
     warn(`Missing Desktop CLI helper: ${helperSource}`);
@@ -229,7 +293,7 @@ function updateWindowsProfile(context, { sourceDir, configDir, profilePath, dryR
   stats.updated++;
 }
 
-function installPlugins(sourceRoot, targetDir, context) {
+function installPlugins(sourceRoot: string, targetDir: string, context: InstallContext): void {
   const pluginsRoot = join(sourceRoot, 'plugins');
   if (!existsSync(pluginsRoot)) {
     context.warn(`Missing package plugins directory: ${pluginsRoot}`);
@@ -250,7 +314,7 @@ function installPlugins(sourceRoot, targetDir, context) {
   }
 }
 
-export function installConfig(options = {}) {
+export function installConfig(options: InstallOptions = {}): InstallStats {
   const {
     sourceDir,
     platform = process.platform,
@@ -270,8 +334,8 @@ export function installConfig(options = {}) {
   const profile = profilePath ? resolve(profilePath) : profilePath;
   const stamp = stampNow(now);
   const backupRoot = join(targetDir, '.install-backups', stamp);
-  const stats = { added: 0, updated: 0, unchanged: 0, conflicts: 0, skipped: 0, backups: 0 };
-  const context = { targetDir, backupRoot, dryRun, log, warn, stats };
+  const stats: InstallStats = { added: 0, updated: 0, unchanged: 0, conflicts: 0, skipped: 0, backups: 0 };
+  const context: InstallContext = { targetDir, backupRoot, dryRun, log, warn, stats };
   const template = platform === 'win32' ? 'opencode.jsonc' : 'opencode-wsl.jsonc';
   const configSource = join(sourceRoot, 'config', template);
   for (const directory of [
@@ -311,26 +375,28 @@ export function installConfig(options = {}) {
   return stats;
 }
 
-function readCommand(command, args) {
+function readCommand(command: string, args: string[]): string | null {
   const result = spawnSync(command, args, { encoding: 'utf8' });
   if (result.error || result.status !== 0) return null;
   return result.stdout;
 }
 
-function isExactVersion(version) {
+function isExactVersion(version: string): boolean {
   return !/^[\^~<>=*]/.test(version);
 }
 
-export function collectPluginDependencies(sourceDir) {
+export function collectPluginDependencies(sourceDir: string): Record<string, string> {
   const pluginsRoot = join(resolve(sourceDir), 'plugins');
   if (!existsSync(pluginsRoot)) return {};
-  const dependencies = {};
+  const dependencies: Record<string, string> = {};
   const manifests = readdirSync(pluginsRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && isFile(join(pluginsRoot, entry.name, 'package.json')))
     .map((entry) => entry.name)
     .sort();
   for (const name of manifests) {
-    const manifest = JSON.parse(readFileSync(join(pluginsRoot, name, 'package.json'), 'utf8'));
+    const manifest: { dependencies?: Record<string, string> } = JSON.parse(
+      readFileSync(join(pluginsRoot, name, 'package.json'), 'utf8'),
+    );
     for (const [dependency, version] of Object.entries(manifest.dependencies || {})) {
       const current = dependencies[dependency];
       if (!current) {
@@ -345,9 +411,9 @@ export function collectPluginDependencies(sourceDir) {
   return Object.fromEntries(Object.entries(dependencies).sort(([left], [right]) => left.localeCompare(right)));
 }
 
-function runNpmInstall(directory) {
+function runNpmInstall(directory: string): ReturnType<typeof spawnSync> {
   const args = ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'];
-  const options = { cwd: directory, encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024 };
+  const options = { cwd: directory, encoding: 'utf8' as const, windowsHide: true, maxBuffer: 4 * 1024 * 1024 };
   if (process.platform === 'win32') {
     const command = process.env.ComSpec || 'cmd.exe';
     return spawnSync(command, ['/d', '/s', '/c', `npm ${args.join(' ')}`], options);
@@ -355,7 +421,7 @@ function runNpmInstall(directory) {
   return spawnSync('npm', args, options);
 }
 
-export function installPluginDependencies(options = {}) {
+export function installPluginDependencies(options: PluginDependencyOptions = {}): { manifestChanged: boolean; installed: boolean } {
   const {
     sourceDir,
     homeDir = homedir(),
@@ -392,8 +458,9 @@ export function installPluginDependencies(options = {}) {
     const path = join(pluginsDir, 'node_modules', ...dependency.split('/'), 'package.json');
     rejectLinks(path, pluginsDir);
     if (!isFile(path)) return true;
+    const installed = JSON.parse(readFileSync(path, 'utf8')) as { version?: string };
     return isExactVersion(dependencies[dependency]) &&
-      JSON.parse(readFileSync(path, 'utf8')).version !== dependencies[dependency];
+      installed.version !== dependencies[dependency];
   });
   const label = dependencyNames.map((name) => `${name}@${dependencies[name]}`).join(', ');
 

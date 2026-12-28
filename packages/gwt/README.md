@@ -4,7 +4,7 @@ Cross-platform helper commands around [Worktrunk](https://worktrunk.dev) for the
 
 ## Install
 
-Requires Node.js 22+ and Worktrunk (`git-wt` on `PATH`).
+Requires Node.js 22.6+ and Worktrunk (`git-wt` on `PATH`).
 
 ```bash
 mise use -g npm:@rozsazoltan/gwt@latest worktrunk@latest

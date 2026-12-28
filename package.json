@@ -8,20 +8,37 @@
     "rzdev": "bin/rzdev.mjs"
   },
   "scripts": {
-    "test": "node --test test/install.test.mjs"
+    "build": "node --experimental-strip-types scripts/build.ts",
+    "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
+    "test": "node --experimental-strip-types scripts/build.ts && node --experimental-strip-types --test test/install.test.ts && pnpm -r --if-present test",
+    "prepack": "node --experimental-strip-types scripts/build.ts"
   },
   "files": [
     "bin/**/*",
-    "src/**/*",
     "config/**/*",
     "!config/snapshots/**",
-    "plugins/**/*",
+    "plugins/*/package.json",
+    "plugins/*/README.md",
+    "plugins/*/dist/**/*",
+    "plugins/*/LICENSE",
+    "plugins/*/NOTICE",
+    "plugins/*/agent/**/*",
+    "plugins/*/examples/**/*",
+    "plugins/*/instructions/**/*",
+    "plugins/*/config.schema.json",
+    "plugins/*/THIRD_PARTY_NOTICES",
+    "plugins/opencode-mariadb/cli.mjs",
+    "plugins/opencode-instructions/gui/plugin.toml",
+    "plugins/opencode-instructions/gui/init.js",
     "presets/**/*",
-    "packages/**/*",
-    "scripts/**/*"
+    "packages/gwt/package.json",
+    "packages/gwt/README.md",
+    "packages/gwt/bin/**/*",
+    "scripts/opencode-desktop.ps1",
+    "scripts/sync-mariadb.mjs"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.6.0"
   },
   "keywords": [
     "opencode",
@@ -36,5 +53,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rozsazoltan/dev.git"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "rolldown": "^1.6.0",
+    "typescript": "^5.9.3"
   }
 }

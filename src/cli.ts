@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-import { checkMcp } from '../src/check-mcp.mjs';
+import { checkMcp } from './check-mcp.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlugins } from '../src/check-plugins.mjs';
-import { installPluginDependencies, installConfig, resolveConfigDir } from '../src/install.mjs';
-import { installGlobalPreset } from '../src/install-apm.mjs';
+import { checkPlugins } from './check-plugins.ts';
+import { installPluginDependencies, installConfig, resolveConfigDir } from './install.ts';
+import { installGlobalPreset } from './install-apm.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
 
 class UsageError extends Error {}
 
-function printUsage(stream = console.log) {
+function printUsage(stream: (message: string) => void = console.log): void {
   stream(`Usage: rzdev <command> [options]
 
 Commands:
@@ -25,8 +25,14 @@ Install options:
   -h, --help               Show help`);
 }
 
-function parseInstallArgs(values) {
-  const options = { dryRun: false };
+interface InstallCliOptions {
+  dryRun: boolean;
+  help?: boolean;
+  profilePath?: string;
+}
+
+function parseInstallArgs(values: string[]): InstallCliOptions {
+  const options: InstallCliOptions = { dryRun: false };
   for (let index = 0; index < values.length; index++) {
     const value = values[index];
     if (value === '--dry-run') {
@@ -51,15 +57,15 @@ function run() {
 
   if (args[0] === 'plugins' && args[1] === 'list' && args.length === 2) {
     for (const dir of readdirSync(join(root, 'plugins')).sort()) {
-      const manifest = join(root, 'plugins', dir, 'package.json');
-      const { name, version } = JSON.parse(readFileSync(manifest, 'utf8'));
+      const manifestPath = join(root, 'plugins', dir, 'package.json');
+      const { name, version } = JSON.parse(readFileSync(manifestPath, 'utf8')) as { name: string; version: string };
       console.log(`${name}@${version}`);
     }
     return;
   }
 
   if (args[0] === 'install') {
-    let options;
+    let options: InstallCliOptions;
     try {
       options = parseInstallArgs(args.slice(1));
     } catch (error) {
@@ -75,8 +81,8 @@ function run() {
     }
 
     const configDir = resolveConfigDir();
-    const { dryRun } = options;
-    const stats = installConfig({ ...options, sourceDir: root, configDir });
+    const { dryRun, profilePath } = options;
+    const stats = installConfig({ sourceDir: root, configDir, dryRun, profilePath });
     if (stats.conflicts || stats.skipped) {
       process.exitCode = 1;
       return;
@@ -96,6 +102,6 @@ function run() {
 try {
   run();
 } catch (error) {
-  console.error(error.message);
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 }

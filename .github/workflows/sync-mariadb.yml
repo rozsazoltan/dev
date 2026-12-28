@@ -23,14 +23,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       - id: sync
         run: node scripts/sync-mariadb.mjs
       - if: steps.sync.outputs.revision
-        working-directory: plugins/opencode-mariadb
         run: |
-          npm ci --ignore-scripts
-          npm run typecheck
-          npm test
+          pnpm --filter @rozsazoltan/opencode-mariadb typecheck
+          pnpm --filter @rozsazoltan/opencode-mariadb test
 
   propose:
     needs: verify
@@ -46,6 +49,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       - name: Fetch the verified revision without running upstream code
         env:
           MARIADB_GUARD_REVISION: ${{ needs.verify.outputs.revision }}

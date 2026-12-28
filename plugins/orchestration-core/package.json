@@ -4,19 +4,19 @@
   "description": "OpenCode V2 plugin that enforces deterministic orchestration rules: prompt registry, memory policy, context budget, planning and delegation status.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs"
   },
   "files": [
-    "src",
+    "dist",
     "README.md"
   ],
   "bin": {
-    "orchestration-purge-temporary": "./src/purge-cli.ts"
+    "orchestration-purge-temporary": "./dist/purge-cli.mjs"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "purge-temporary": "node --experimental-strip-types src/purge-cli.ts",
-    "test": "node --test test/*.test.mjs"
+    "purge-temporary": "node dist/purge-cli.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@opencode/plugin": "2.2.7"

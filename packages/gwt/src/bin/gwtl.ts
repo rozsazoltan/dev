@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { list } from '../src/commands.mjs';
-import { printHelp, wantsHelp } from '../src/help.mjs';
+import { list } from '../commands.ts';
+import { printHelp, wantsHelp } from '../help.ts';
 
 const args = process.argv.slice(2);
 if (wantsHelp(args)) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { printHelp } from '../src/help.mjs';
-import { runGitWt } from '../src/run.mjs';
+import { printHelp } from '../help.ts';
+import { runGitWt } from '../run.ts';
 
 const args = process.argv.slice(2);
 const topLevelHelp = args.length === 1 && ['-h', '--help'].includes(args[0]);

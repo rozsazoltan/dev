@@ -1,12 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveConfigDir } from './install.mjs';
+import { resolveConfigDir } from './install.ts';
 
 const MCP_LIST_TIMEOUT_MS = 60_000;
 const MCP_LIST_MAX_BUFFER = 256 * 1024;
 
-function nextJsoncToken(source, index) {
+type Log = (message: string) => void;
+
+interface McpServer {
+  name: string;
+  disabled: boolean;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+}
+
+function nextJsoncToken(source: string, index: number): number {
   while (index < source.length) {
     if (/\s/.test(source[index])) {
       index++;
@@ -23,7 +36,7 @@ function nextJsoncToken(source, index) {
   return index;
 }
 
-function parseJsonc(source) {
+function parseJsonc(source: string): unknown {
   let output = '';
   let inString = false;
   let escaped = false;
@@ -78,13 +91,13 @@ function parseJsonc(source) {
   return JSON.parse(output.replace(/^\uFEFF/, ''));
 }
 
-function isRecord(value) {
+function isRecord(value: unknown): value is Record<string, any> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function readConfiguredServers(configDir) {
+function readConfiguredServers(configDir: string): McpServer[] {
   const configPath = join(configDir, 'opencode.jsonc');
-  const config = parseJsonc(readFileSync(configPath, 'utf8'));
+  const config = parseJsonc(readFileSync(configPath, 'utf8')) as Record<string, any> | null;
   const mcp = config?.mcp;
   if (!isRecord(mcp)) return [];
 
@@ -102,11 +115,11 @@ function readConfiguredServers(configDir) {
     }));
 }
 
-function safeName(name) {
+function safeName(name: string): string {
   return name.replace(/[\u0000-\u001f\u007f]/g, '?').slice(0, 100);
 }
 
-function parseStatus(output, name) {
+function parseStatus(output: string, name: string): string {
   for (const rawLine of output.split(/\r?\n/)) {
     const line = rawLine.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/^\s*[✓✗●○◌×!]\s*/u, '').trim();
     const separator = line[name.length];
@@ -120,8 +133,8 @@ function parseStatus(output, name) {
   return 'unverifiable';
 }
 
-function listStatuses(configDir) {
-  const env = { ...process.env, OPENCODE_CONFIG_DIR: configDir };
+function listStatuses(configDir: string): string | null {
+  const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE_CONFIG_DIR: configDir };
   delete env.OPENCODE_CONFIG;
   delete env.OPENCODE_CONFIG_CONTENT;
   const result = spawnSync(
@@ -141,7 +154,11 @@ function listStatuses(configDir) {
   return result.stdout ?? '';
 }
 
-export function checkMcp({ configDir = resolveConfigDir(), dryRun = false, log = console.log } = {}) {
+export function checkMcp({ configDir = resolveConfigDir(), dryRun = false, log = console.log }: {
+  configDir?: string;
+  dryRun?: boolean;
+  log?: Log;
+} = {}): boolean {
   if (dryRun) {
     log('MCP verification preview: enabled servers would be checked after installation; no connection attempted.');
     return true;

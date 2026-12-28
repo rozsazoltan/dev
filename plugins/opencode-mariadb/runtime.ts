@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { homedir, constants as osConstants } from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,58 @@ const VERSION_TIMEOUT_MS = 3000;
 const VERSION_OUTPUT_LIMIT = 4096;
 const TREE_KILL_GRACE_MS = 250;
 
-function optionsWithDefaults(options = {}) {
+export interface RuntimeOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  home?: string;
+  cwd?: string;
+  shellPath?: string;
+}
+
+interface ResolvedOptions {
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  home: string;
+  cwd: string;
+}
+
+interface RunBinaryOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  tree?: boolean;
+  allowBatch?: boolean;
+}
+
+interface VersionOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  timeoutMs?: number;
+}
+
+interface BinaryResult {
+  code: number;
+  signal?: NodeJS.Signals | null;
+  error?: Error;
+}
+
+interface VersionResult extends BinaryResult {
+  timedOut: boolean;
+  output: string;
+}
+
+interface BinarySpawnOptions extends SpawnOptions {
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  allowBatch?: boolean;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+}
+
+function optionsWithDefaults(options: RuntimeOptions = {}): ResolvedOptions {
   return {
     env: options.env ?? process.env,
     platform: options.platform ?? process.platform,
@@ -17,7 +68,7 @@ function optionsWithDefaults(options = {}) {
   };
 }
 
-function envValue(env, name, platform) {
+function envValue(env: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform): string | undefined {
   if (env[name] !== undefined) return env[name];
   if (platform === 'win32') {
     const key = Object.keys(env).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
@@ -26,15 +77,15 @@ function envValue(env, name, platform) {
   return undefined;
 }
 
-function pathApi(platform) {
+function pathApi(platform: NodeJS.Platform): typeof path.posix {
   return platform === 'win32' ? path.win32 : path.posix;
 }
 
-function absolutePath(candidate, cwd, platform) {
+function absolutePath(candidate: string, cwd: string, platform: NodeJS.Platform): string {
   return pathApi(platform).resolve(cwd, candidate);
 }
 
-function executableNames(name, env, platform) {
+function executableNames(name: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[] {
   const api = pathApi(platform);
   if (platform !== 'win32' || api.extname(name)) return [name];
 
@@ -44,13 +95,13 @@ function executableNames(name, env, platform) {
     .map((extension) => (extension.startsWith('.') ? extension : `.${extension}`))
     .filter((extension) => WINDOWS_EXTENSIONS.has(extension.toUpperCase()));
 
-  const priority = { '.EXE': 0, '.COM': 1, '.CMD': 2, '.BAT': 3 };
+  const priority: Record<string, number> = { '.EXE': 0, '.COM': 1, '.CMD': 2, '.BAT': 3 };
   return [...new Set(extensions.map((extension) => extension.toUpperCase()))]
-    .sort((left, right) => priority[left] - priority[right])
+    .sort((left, right) => (priority[left] ?? 0) - (priority[right] ?? 0))
     .map((extension) => `${name}${extension.toLowerCase()}`);
 }
 
-function pathCandidates(name, { env, platform, cwd }) {
+function pathCandidates(name: string, { env, platform, cwd }: ResolvedOptions): string[] {
   const raw = envValue(env, 'PATH', platform);
   if (raw === undefined) return [];
 
@@ -63,7 +114,7 @@ function pathCandidates(name, { env, platform, cwd }) {
   );
 }
 
-function shellBindir({ env, platform, home }) {
+function shellBindir({ env, platform, home }: ResolvedOptions): string {
   const configured = envValue(env, 'MARIADB_SHELL_BINDIR', platform);
   if (configured) return configured;
 
@@ -76,7 +127,7 @@ function shellBindir({ env, platform, home }) {
   return path.posix.join(home, '.local', 'bin');
 }
 
-function knownCandidates(name, options) {
+function knownCandidates(name: string, options: ResolvedOptions): string[] {
   const api = pathApi(options.platform);
   const names = options.platform === 'win32' ? [`${name}.exe`, `${name}.cmd`] : [name];
   const directory = shellBindir(options);
@@ -85,7 +136,7 @@ function knownCandidates(name, options) {
   );
 }
 
-function isExecutable(file, platform) {
+function isExecutable(file: string, platform: NodeJS.Platform): boolean {
   try {
     if (!statSync(file).isFile()) return false;
     accessSync(file, platform === 'win32' ? constants.F_OK : constants.X_OK);
@@ -95,7 +146,7 @@ function isExecutable(file, platform) {
   }
 }
 
-function requireExecutable(file, variable, platform, cwd = process.cwd()) {
+function requireExecutable(file: string, variable: string, platform: NodeJS.Platform, cwd: string = process.cwd()): string {
   const candidate = absolutePath(file, cwd, platform);
   if (!isExecutable(candidate, platform)) {
     throw new Error(`${variable} does not point to an executable file: ${file}`);
@@ -103,7 +154,7 @@ function requireExecutable(file, variable, platform, cwd = process.cwd()) {
   return candidate;
 }
 
-export function shellCandidates(options = {}) {
+export function shellCandidates(options: RuntimeOptions = {}): string[] {
   const config = optionsWithDefaults(options);
   const override = envValue(config.env, 'MARIADB_SHELL_BIN', config.platform);
   if (override) return [absolutePath(override, config.cwd, config.platform)];
@@ -114,7 +165,7 @@ export function shellCandidates(options = {}) {
   ];
 }
 
-export function resolveShell(options = {}) {
+export function resolveShell(options: RuntimeOptions = {}): string {
   const config = optionsWithDefaults(options);
   const override = envValue(config.env, 'MARIADB_SHELL_BIN', config.platform);
   const candidates = shellCandidates(config);
@@ -134,7 +185,7 @@ export function resolveShell(options = {}) {
   );
 }
 
-function lspBeside(shell, platform, cwd) {
+function lspBeside(shell: string, platform: NodeJS.Platform, cwd: string): string[] {
   const api = pathApi(platform);
   const directories = new Set([api.dirname(shell)]);
   if (platform !== 'win32') {
@@ -152,7 +203,7 @@ function lspBeside(shell, platform, cwd) {
   );
 }
 
-export function resolveLsp(options = {}) {
+export function resolveLsp(options: RuntimeOptions = {}): string {
   const config = optionsWithDefaults(options);
   const override = envValue(config.env, 'MARIADB_LSP_BIN', config.platform);
   if (override) {
@@ -180,11 +231,11 @@ export function resolveLsp(options = {}) {
   );
 }
 
-function isBatchFile(binary, platform) {
+function isBatchFile(binary: string, platform: NodeJS.Platform): boolean {
   return platform === 'win32' && /\.(cmd|bat)$/i.test(binary);
 }
 
-function safeBatchArgs(args) {
+function safeBatchArgs(args: string[]): boolean {
   return (
     args.length === 0 ||
     (args.length === 1 && (args[0] === '--version' || args[0] === 'lsp')) ||
@@ -196,7 +247,7 @@ function safeBatchArgs(args) {
   );
 }
 
-function spawnBinary(binary, args, { env, platform, allowBatch = false, ...options }) {
+function spawnBinary(binary: string, args: string[], { env, platform, allowBatch = false, ...options }: BinarySpawnOptions): ChildProcess {
   const batch = isBatchFile(binary, platform);
   if (batch && (!allowBatch || !safeBatchArgs(args))) {
     throw new Error(
@@ -215,20 +266,20 @@ function spawnBinary(binary, args, { env, platform, allowBatch = false, ...optio
   });
 }
 
-function signalExitCode(signal) {
+function signalExitCode(signal: NodeJS.Signals): number {
   return 128 + (osConstants.signals[signal] ?? 1);
 }
 
-function processGroupExists(pid) {
+function processGroupExists(pid: number): boolean {
   try {
     process.kill(-pid, 0);
     return true;
   } catch (error) {
-    return error.code !== 'ESRCH';
+    return errorCode(error) !== 'ESRCH';
   }
 }
 
-function killWindowsTree(child, signal, env) {
+function killWindowsTree(child: ChildProcess, signal: NodeJS.Signals, env: NodeJS.ProcessEnv): void {
   if (!child.pid) return;
   const systemRoot = envValue(env, 'SystemRoot', 'win32');
   const taskkill = systemRoot
@@ -254,7 +305,7 @@ function killWindowsTree(child, signal, env) {
   }
 }
 
-function terminateTree(child, signal, platform, processGroup, env) {
+function terminateTree(child: ChildProcess, signal: NodeJS.Signals, platform: NodeJS.Platform, processGroup: boolean, env: NodeJS.ProcessEnv): void {
   if (!child.pid) return;
   if (platform === 'win32') {
     killWindowsTree(child, signal, env);
@@ -270,17 +321,17 @@ function terminateTree(child, signal, platform, processGroup, env) {
 }
 
 export function runBinary(
-  binary,
-  args,
-  { env = process.env, platform = process.platform, tree = false, allowBatch } = {},
-) {
+  binary: string,
+  args: string[],
+  { env = process.env, platform = process.platform, tree = false, allowBatch }: RunBinaryOptions = {},
+): Promise<BinaryResult> {
   return new Promise((resolve) => {
     let settled = false;
-    let receivedSignal;
-    let forceTimer;
-    let child;
-    const signalHandlers = new Map();
-    const finish = (result) => {
+    let receivedSignal: NodeJS.Signals | undefined;
+    let forceTimer: ReturnType<typeof setTimeout> | undefined;
+    let child: ChildProcess | undefined;
+    const signalHandlers = new Map<NodeJS.Signals, () => void>();
+    const finish = (result: BinaryResult): void => {
       if (settled) return;
       settled = true;
       clearTimeout(forceTimer);
@@ -299,12 +350,12 @@ export function runBinary(
         stdio: 'inherit',
       });
     } catch (error) {
-      finish({ code: 127, error });
+      finish({ code: 127, error: error instanceof Error ? error : new Error(String(error)) });
       return;
     }
 
     if (tree) {
-      const signals =
+      const signals: NodeJS.Signals[] =
         platform === 'win32'
           ? ['SIGINT', 'SIGTERM', 'SIGBREAK']
           : ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'];
@@ -319,6 +370,7 @@ export function runBinary(
           receivedSignal = signal;
           terminateTree(child, signal, platform, platform !== 'win32', env);
           forceTimer = setTimeout(() => {
+            if (!receivedSignal || !child) return;
             terminateTree(child, 'SIGKILL', platform, platform !== 'win32', env);
             finish({ code: signalExitCode(receivedSignal), signal: receivedSignal });
           }, TREE_KILL_GRACE_MS);
@@ -330,7 +382,7 @@ export function runBinary(
 
     child.once('error', (error) => finish({ code: 127, error }));
     child.once('close', (code, signal) => {
-      if (receivedSignal && platform !== 'win32' && processGroupExists(child.pid)) return;
+      if (receivedSignal && platform !== 'win32' && child?.pid && processGroupExists(child.pid)) return;
       const finalSignal = receivedSignal ?? signal;
       finish({
         code: code ?? (finalSignal ? signalExitCode(finalSignal) : 1),
@@ -341,17 +393,17 @@ export function runBinary(
 }
 
 export function runVersion(
-  binary,
-  { env = process.env, platform = process.platform, timeoutMs = VERSION_TIMEOUT_MS } = {},
-) {
+  binary: string,
+  { env = process.env, platform = process.platform, timeoutMs = VERSION_TIMEOUT_MS }: VersionOptions = {},
+): Promise<VersionResult> {
   return new Promise((resolve) => {
     let settled = false;
     let timedOut = false;
     let outputBytes = 0;
-    const output = [];
-    let timer;
+    const output: Buffer[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const processGroup = platform !== 'win32';
-    const finish = (result) => {
+    const finish = (result: BinaryResult): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -362,7 +414,7 @@ export function runVersion(
       });
     };
 
-    let child;
+    let child: ChildProcess;
     try {
       child = spawnBinary(binary, ['--version'], {
         env,
@@ -372,24 +424,26 @@ export function runVersion(
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
-      finish({ code: 127, error });
+      finish({ code: 127, error: error instanceof Error ? error : new Error(String(error)) });
       return;
     }
 
-    const collect = (chunk) => {
+    const stdout = child.stdout!;
+    const stderr = child.stderr!;
+    const collect = (chunk: Buffer): void => {
       const remaining = VERSION_OUTPUT_LIMIT - outputBytes;
       if (remaining <= 0) return;
       const bounded = chunk.subarray(0, remaining);
       output.push(bounded);
       outputBytes += bounded.length;
     };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', collect);
+    stdout.on('data', collect);
+    stderr.on('data', collect);
     timer = setTimeout(() => {
       timedOut = true;
       terminateTree(child, 'SIGKILL', platform, processGroup, env);
-      child.stdout.destroy();
-      child.stderr.destroy();
+      stdout.destroy();
+      stderr.destroy();
       finish({ code: 124, signal: 'SIGKILL' });
     }, timeoutMs);
 

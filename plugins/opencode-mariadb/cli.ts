@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { resolveLsp, resolveShell, runBinary, runVersion } from './runtime.mjs';
+import { resolveLsp, resolveShell, runBinary, runVersion, type RuntimeOptions } from './runtime.ts';
 
 const USAGE = `Usage: cli.mjs <mcp|lsp|shell|doctor> [args...]
 
@@ -9,19 +9,23 @@ const USAGE = `Usage: cli.mjs <mcp|lsp|shell|doctor> [args...]
   shell     Pass all remaining arguments to mariadb-shell unchanged.
   doctor    Show resolved executables and native versions.`;
 
-function resolveForDoctor(name, resolver, options) {
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function resolveForDoctor(name: string, resolver: (options: RuntimeOptions) => string, options: RuntimeOptions): string | null {
   try {
     const binary = resolver(options);
     console.log(`${name}: ${binary}`);
     return binary;
   } catch (error) {
     console.log(`${name}: not found`);
-    console.log(`  ${error.message}`);
+    console.log(`  ${errorMessage(error)}`);
     return null;
   }
 }
 
-async function reportVersion(binary, options) {
+async function reportVersion(binary: string, options: RuntimeOptions): Promise<boolean> {
   const result = await runVersion(binary, options);
   const version = result.output.replace(/\s+/g, ' ');
   console.log(
@@ -30,7 +34,13 @@ async function reportVersion(binary, options) {
   return !result.error && !result.timedOut && result.code === 0 && Boolean(version);
 }
 
-async function execute(binary, args, name, options, { tree = false, allowBatch = false } = {}) {
+async function execute(
+  binary: string,
+  args: string[],
+  name: string,
+  options: RuntimeOptions,
+  { tree = false, allowBatch = false }: { tree?: boolean; allowBatch?: boolean } = {},
+): Promise<number> {
   const result = await runBinary(binary, args, { ...options, tree, allowBatch });
   if (result.error) {
     console.error(`mariadb: could not start ${name}: ${result.error.message}`);
@@ -38,7 +48,7 @@ async function execute(binary, args, name, options, { tree = false, allowBatch =
   return result.code;
 }
 
-async function main(argv = process.argv.slice(2), options = {}) {
+async function main(argv: string[] = process.argv.slice(2), options: RuntimeOptions = {}): Promise<number> {
   const [command, ...args] = argv;
   if (command === '--help' || command === '-h') {
     console.log(USAGE);
@@ -54,7 +64,7 @@ async function main(argv = process.argv.slice(2), options = {}) {
     const shellVersionOk = shell && (await reportVersion(shell, options));
     const lsp = resolveForDoctor('mariadb-lsp', resolveLsp, {
       ...options,
-      shellPath: shell,
+      shellPath: shell ?? undefined,
     });
     const lspVersionOk = lsp && (await reportVersion(lsp, options));
     return shellVersionOk && lspVersionOk ? 0 : 1;
@@ -87,7 +97,7 @@ async function main(argv = process.argv.slice(2), options = {}) {
       { tree: command === 'mcp', allowBatch: command === 'mcp' && passthrough.length === 0 },
     );
   } catch (error) {
-    console.error(`mariadb: ${error.message}`);
+    console.error(`mariadb: ${errorMessage(error)}`);
     return 127;
   }
 }

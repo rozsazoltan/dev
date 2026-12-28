@@ -4,10 +4,10 @@
   "description": "OpenCode V2 plugin that reports which of our plugins are pinned, loaded and discoverable, from one /doctor command.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs"
   },
   "files": [
-    "src",
+    "dist",
     "README.md"
   ],
   "scripts": {

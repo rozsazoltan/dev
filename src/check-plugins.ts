@@ -8,7 +8,27 @@ const MAX_BUFFER = 256 * 1024;
 const MAX_CONFIG_BYTES = 1024 * 1024;
 const COMMAND_TIMEOUT_MS = 5000;
 
-function stripJsonc(text) {
+type Log = (message: string) => void;
+
+interface PluginEntry {
+  target: string;
+  identity: string;
+  label: string;
+  disabled: boolean;
+}
+
+interface LoadedPlugin {
+  identity: string;
+  status: string;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+}
+
+function stripJsonc(text: string): string {
   let output = '';
   let inString = false;
   let escaped = false;
@@ -58,13 +78,13 @@ function stripJsonc(text) {
   return output.replace(/,(\s*[}\]])/g, '$1');
 }
 
-function packageName(target) {
+function packageName(target: string): string {
   const slash = target.startsWith('@') ? target.indexOf('/') : 0;
   const version = target.lastIndexOf('@');
   return version > slash ? target.slice(0, version) : target;
 }
 
-function pathIdentity(target, configDir) {
+function pathIdentity(target: string, configDir: string): string {
   let path = resolve(configDir, target);
   try {
     path = realpathSync(path);
@@ -72,7 +92,7 @@ function pathIdentity(target, configDir) {
   return process.platform === 'win32' ? path.toLowerCase() : path;
 }
 
-function identityOf(target, configDir) {
+function identityOf(target: string, configDir: string): string {
   const value = target.trim();
   if (value.startsWith('file://')) {
     try {
@@ -88,7 +108,7 @@ function identityOf(target, configDir) {
   return `package:${packageName(value)}`;
 }
 
-function labelOf(target) {
+function labelOf(target: string): string {
   const value = target.trim();
   if (value.startsWith('file://') || value.startsWith('github:') || value.startsWith('git+') || value.includes('::') || /^[a-z]+:\/\//i.test(value)) {
     return 'plugin';
@@ -96,12 +116,16 @@ function labelOf(target) {
   if (!value.startsWith('.') && !isAbsolute(value) && !/^[A-Za-z]:[\\/]/.test(value) && !value.startsWith('\\\\')) {
     return packageName(value).replace(/[^A-Za-z0-9@._/-]/g, '-').slice(0, 96) || 'plugin';
   }
-  const baseTarget = value.split(/[\\/]/).pop();
+  const baseTarget = value.split(/[\\/]/).pop() ?? value;
   return baseTarget.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64) || 'plugin';
 }
 
-function readPluginEntries(configDir) {
-  const entries = [];
+function readPluginEntries(configDir: string): {
+  entries: PluginEntry[];
+  configFound: boolean;
+  configInvalid: boolean;
+} {
+  const entries: PluginEntry[] = [];
   let configFound = false;
   let configInvalid = false;
 
@@ -115,12 +139,12 @@ function readPluginEntries(configDir) {
         configInvalid = true;
         continue;
       }
-      const config = JSON.parse(stripJsonc(readFileSync(file, 'utf8')));
+      const config: any = JSON.parse(stripJsonc(readFileSync(file, 'utf8')));
       if (!Array.isArray(config?.plugins)) continue;
-      for (const item of config.plugins) {
+      for (const item of config.plugins as any[]) {
         const target = typeof item === 'string'
           ? item
-          : [item?.package, item?.path, item?.target].find((value) => typeof value === 'string' && value.trim());
+          : [item?.package, item?.path, item?.target].find((value): value is string => typeof value === 'string' && Boolean(value.trim()));
         if (!target) continue;
         entries.push({
           target,
@@ -134,7 +158,7 @@ function readPluginEntries(configDir) {
     }
   }
 
-  const labels = new Map();
+  const labels = new Map<string, number>();
   for (const entry of entries) {
     const count = (labels.get(entry.label) ?? 0) + 1;
     labels.set(entry.label, count);
@@ -147,8 +171,10 @@ function readPluginEntries(configDir) {
   };
 }
 
-function runOpenCode(args, configDir) {
-  const env = { ...process.env, OPENCODE_CONFIG_DIR: configDir };
+type OpenCodeRun = { ok: true; output: string } | { ok: false; reason: string };
+
+function runOpenCode(args: string[], configDir: string): OpenCodeRun {
+  const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE_CONFIG_DIR: configDir };
   delete env.OPENCODE_CONFIG;
   delete env.OPENCODE_CONFIG_CONTENT;
   const result = spawnSync('opencode', args, {
@@ -160,25 +186,26 @@ function runOpenCode(args, configDir) {
     windowsHide: true,
   });
   if (result.error || result.status !== 0) {
-    const reason = result.error?.code === 'ENOENT'
+    const code = errorCode(result.error);
+    const reason = code === 'ENOENT'
       ? 'OpenCode CLI unavailable'
-      : result.error?.code === 'ETIMEDOUT'
+      : code === 'ETIMEDOUT'
         ? 'OpenCode CLI timed out'
         : 'OpenCode CLI command failed';
     return { ok: false, reason };
   }
-  return { ok: true, output: result.stdout.trim() };
+  return { ok: true, output: (result.stdout ?? '').trim() };
 }
 
-function normalizePluginList(output, configDir) {
+function normalizePluginList(output: string, configDir: string): LoadedPlugin[] | null {
   try {
     const value = JSON.parse(output);
     const list = Array.isArray(value) ? value : value?.data;
     if (!Array.isArray(list)) return null;
-    return list.flatMap((item) => {
+    return list.flatMap((item): LoadedPlugin[] => {
       if (!item || typeof item !== 'object') return [];
-      const source = item.source && typeof item.source === 'object' ? item.source : {};
-      const state = item.state && typeof item.state === 'object' ? item.state : {};
+      const source: any = item.source && typeof item.source === 'object' ? item.source : {};
+      const state: any = item.state && typeof item.state === 'object' ? item.state : {};
       const target = typeof source.target === 'string'
         ? source.target
         : typeof source.path === 'string'
@@ -193,11 +220,15 @@ function normalizePluginList(output, configDir) {
   }
 }
 
-function report(log, entry, status, reason) {
+function report(log: Log, entry: PluginEntry, status: string, reason?: string): void {
   log(`  ${entry.label}: ${status}${reason ? ` (${reason})` : ''}`);
 }
 
-export function checkPlugins({ configDir, dryRun = false, log = console.log } = {}) {
+export function checkPlugins({ configDir, dryRun = false, log = console.log }: {
+  configDir?: string;
+  dryRun?: boolean;
+  log?: Log;
+} = {}): { failed: boolean; checked: number } {
   if (dryRun) {
     log('Plugin loading check: preview only (dry-run; no OpenCode command ran).');
     return { failed: false, checked: 0 };
@@ -218,8 +249,8 @@ export function checkPlugins({ configDir, dryRun = false, log = console.log } = 
   log('Plugin loading check (read-only):');
 
   const enabled = entries.filter((entry) => !entry.disabled);
-  let loaded;
-  let unverifiableReason;
+  let loaded: LoadedPlugin[] | null | undefined;
+  let unverifiableReason: string | undefined;
   if (enabled.length > 0) {
     // shortcut: the status and API calls are not atomic; use a non-starting API mode if OpenCode exposes one.
     const service = runOpenCode(['service', 'status'], installedConfigDir);
@@ -234,7 +265,7 @@ export function checkPlugins({ configDir, dryRun = false, log = console.log } = 
     }
   }
 
-  let failed = configInvalid;
+  let failed: boolean = configInvalid;
   for (const entry of entries) {
     if (entry.disabled) {
       report(log, entry, 'disabled', 'disabled in config');

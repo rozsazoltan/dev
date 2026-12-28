@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { runBinary, runVersion, shellCandidates } from '../runtime.mjs';
+import { runBinary, runVersion, shellCandidates } from '../runtime.ts';
 
 const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 const fixtures = new Set();
