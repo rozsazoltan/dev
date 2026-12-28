@@ -43,7 +43,28 @@ When running from the repository run `pnpm build` first and use `node bin/rzdev.
 - **Windows:** `config/opencode.jsonc` includes GitHub MCP. Keep personal provider settings in your local `opencode.json`. The installer copies an existing Worktrunk config into AppData, installs the Desktop helper and updates the PowerShell profile (`--profile PATH` overrides detection).
 - **WSL, Linux and macOS:** `config/opencode-wsl.jsonc` becomes the local `opencode.jsonc`. It registers the same plugins but omits GitHub MCP. MariaDB is disabled, so this template has no enabled MCP servers by default.
 
-**Migrating from linked installs:** run `--dry-run` first. The installer reports conflicting links instead of replacing them. Back up the linked data and migrate those paths to local files or directories yourself. Check `.secrets/` separately: the installer never migrates credentials. `--win-home` and `DEV_WIN_HOME` are no longer used.
+### Migrating from linked installs
+
+Run these commands separately on Windows and WSL. Use separate host-local configuration directories. If both hosts point directly at the same physical directory, set `OPENCODE_CONFIG_DIR` to a local path first and transfer your configuration manually. `rzdev` cannot detect sharing without a link.
+
+Close OpenCode and pause configuration sync before migration. Review link targets first: migration follows nested links in trusted configuration trees, including directory junctions. From this checkout use `node bin/rzdev.mjs` instead of `rzdev` after `pnpm build`.
+
+```sh
+rzdev migrate --dry-run
+rzdev migrate
+rzdev update --dry-run
+rzdev update
+# Restart OpenCode before checking the running service.
+rzdev doctor
+```
+
+`migrate` replaces the configuration root link or individual links below it with local copies. It stages copies before moving the original links into a sibling `.<directory>.rzdev-<ID>` backup. It does not modify the source targets. It skips `.git`, `.install-backups` and `node_modules`. Broken links and cycles stop migration. A failed copy can leave a partial staging directory. Protect backups like the configuration itself.
+
+By default, migration skips `.secrets/` inside copied directories and leaves standalone credential links in place. Provision credentials locally, or explicitly use `migrate --copy-secrets --dry-run` and then `migrate --copy-secrets` **before** detaching the parent link. Other files are copied verbatim, including any inline credentials. Review absolute paths, plugin references and MCP commands for the current host; migration does not rewrite JSON or JSONC.
+
+`update` requires an existing configuration directory without remaining configuration links. It adds missing templates, keeps existing personal configuration files, refreshes bundled plugins and their npm dependencies, and runs the global APM installer and runtime checks. It does not update the Windows profile or Worktrunk settings. `doctor` reports links and checks configured MCP servers and plugins through OpenCode. `doctor --dry-run` only scans links and previews runtime checks. APM locations outside the configuration tree are not migrated.
+
+To undo a migration, close OpenCode and run `rzdev restore ID --dry-run`, then `rzdev restore ID` using the printed ID on the original host. Restore moves local copies into the same backup and puts the original links back. It does not undo unrelated updates or restore the contents of external targets. Keep the original targets available.
 
 `rzdev install` uses APM 1.0 or later on `PATH` to install and verify the [global skills and commands](#skills-and-commands). OpenCode resolves external packages listed in the templates (OMO-Slim, DCP, planning-with-files). Install the Caveman runtime separately. `--dry-run` previews changes without writing files or running APM or OpenCode.
 

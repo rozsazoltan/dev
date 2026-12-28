@@ -228,6 +228,96 @@ test('legacy WSL directory links never redirect writes to Windows', (t) => {
   assert.deepEqual(readdirSync(windows), []);
 });
 
+function migrationFixture(t) {
+  const { base, homeDir, configDir } = windowsEnv();
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const shared = join(base, 'shared');
+  mkdirSync(shared);
+  const run = (...args) => spawnSync(process.execPath, [join(root, 'bin', 'rzdev.mjs'), ...args], {
+    encoding: 'utf8',
+    env: { HOME: homeDir, USERPROFILE: homeDir, PATH: base, OPENCODE_CONFIG_DIR: configDir },
+  });
+  return { base, homeDir, configDir, shared, run };
+}
+
+test('migrate detaches a root junction, excludes secrets and restores without discarding edits', t => {
+  const { base, configDir, shared, run } = migrationFixture(t);
+  mkdirSync(join(shared, '.secrets'));
+  writeFileSync(join(shared, '.secrets', 'fixture'), 'fixture-value');
+  writeFileSync(join(shared, 'opencode.jsonc'), '// personal\n{}');
+  symlinkSync(shared, configDir, 'junction');
+  const before = readdirSync(base);
+  assert.equal(run('install', '--profile', '--dry-run').status, 2);
+  assert.equal(run('doctor', '--dry-run').status, 1);
+  assert.equal(run('migrate', '--dry-run').status, 0);
+  assert.deepEqual(readdirSync(base), before);
+  assert.ok(lstatSync(configDir).isSymbolicLink());
+  const result = run('migrate');
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(lstatSync(configDir).isDirectory());
+  assert.equal(existsSync(join(configDir, '.secrets')), false);
+  assert.equal(readFileSync(join(configDir, 'opencode.jsonc'), 'utf8'), '// personal\n{}');
+  writeFileSync(join(configDir, 'opencode.jsonc'), 'edited');
+  assert.equal(readFileSync(join(shared, 'opencode.jsonc'), 'utf8'), '// personal\n{}');
+  const id = result.stdout.match(/rzdev restore ([a-f0-9]{32})/)[1];
+  assert.equal(run('restore', '../bad').status, 2);
+  assert.equal(run('restore', id, '--dry-run').status, 0);
+  assert.ok(lstatSync(configDir).isDirectory());
+  assert.equal(run('restore', id).status, 0);
+  assert.ok(lstatSync(configDir).isSymbolicLink());
+  assert.equal(readFileSync(join(base, `.opencode.rzdev-${id}`, 'local-0', 'opencode.jsonc'), 'utf8'), 'edited');
+  const opted = run('migrate', '--copy-secrets');
+  assert.equal(opted.status, 0, opted.stderr);
+  assert.doesNotMatch(opted.stdout + opted.stderr, /fixture-value/);
+  assert.equal(readFileSync(join(configDir, '.secrets', 'fixture'), 'utf8'), 'fixture-value');
+});
+
+test('broken links prevent partial migration; update preserves personal files', t => {
+  const { configDir, homeDir, shared, run } = migrationFixture(t);
+  mkdirSync(configDir);
+  const link = join(configDir, 'AGENTS.md');
+  writeFileSync(join(shared, 'custom'), 'personal');
+  symlinkSync(join(shared, 'custom'), link);
+  symlinkSync(join(shared, 'missing'), join(configDir, 'prompts'), 'junction');
+  assert.equal(run('migrate').status, 1);
+  assert.ok(lstatSync(link).isSymbolicLink());
+  mkdirSync(join(shared, 'missing'));
+  assert.equal(run('migrate').status, 0);
+  assert.ok(lstatSync(link).isFile());
+  assert.match(run('migrate').stdout, /No configuration links/);
+  assert.equal(run('update', '--dry-run').status, 0);
+  assert.equal(existsSync(join(configDir, 'bundled-plugins')), false);
+  installConfig({ sourceDir: root, homeDir, configDir, preserveConfig: true, log() {}, warn() {} });
+  assert.equal(readFileSync(link, 'utf8'), 'personal');
+  assert.ok(existsSync(join(configDir, 'bundled-plugins', 'opencode-shell', 'dist', 'index.mjs')));
+});
+
+test('linked credentials require opt-in and cannot redirect updates', t => {
+  const { configDir, shared, run } = migrationFixture(t);
+  mkdirSync(configDir);
+  const credentials = join(configDir, '.secrets');
+  symlinkSync(shared, credentials, 'junction');
+  assert.equal(run('migrate').status, 0);
+  assert.ok(lstatSync(credentials).isSymbolicLink());
+  assert.equal(run('update', '--dry-run').status, 1);
+  assert.equal(run('migrate', '--copy-secrets').status, 0);
+  assert.ok(lstatSync(credentials).isDirectory());
+  assert.deepEqual(readdirSync(shared), []);
+});
+
+test('failed npm restores the previous manifest and leaves a backup', { skip: process.platform === 'win32' }, t => {
+  const { configDir, run } = migrationFixture(t);
+  const manifest = join(configDir, 'bundled-plugins', 'package.json');
+  mkdirSync(dirname(manifest), { recursive: true });
+  writeFileSync(manifest, '{"private":true}');
+  const result = run('update');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /spawnSync npm ENOENT/);
+  assert.equal(readFileSync(manifest, 'utf8'), '{"private":true}');
+  const backup = result.stdout.match(/Backed up plugin manifest: (.+)/)[1];
+  assert.equal(readFileSync(backup, 'utf8'), '{"private":true}');
+});
+
 test('CLI lists plugins, previews install, and rejects unknown options', () => {
   const env = windowsEnv();
   try {
