@@ -1,6 +1,5 @@
 node_modules/
 /.planning/
-dist/
 .env
 .env.local
 *.log

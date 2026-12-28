@@ -8,11 +8,12 @@ import {
   readFileSync,
   readdirSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 
 const CONFIG_ITEMS = [
@@ -35,6 +36,7 @@ interface InstallStats {
 }
 
 interface InstallContext {
+  preserveConfig?: boolean;
   targetDir: string;
   backupRoot: string;
   dryRun: boolean;
@@ -51,6 +53,7 @@ interface InstallOptions {
   configDir?: string;
   appDataDir?: string;
   profilePath?: string | null;
+  preserveConfig?: boolean;
   dryRun?: boolean;
   log?: Log;
   warn?: Log;
@@ -175,10 +178,10 @@ function resolveWindowsProfile(homeDir: string, env: NodeJS.ProcessEnv = process
   return candidates.find((path) => existsSync(path)) || candidates[0];
 }
 
-function rejectLinks(path: string, root: string): void {
+export function rejectLinks(path: string, root: string): void {
   for (let current = resolve(path); ; current = dirname(current)) {
     if (lstatOrNull(current)?.isSymbolicLink()) {
-      throw new Error(`Preserving existing symlink: ${current}. Migrate it manually before installing.`);
+      throw new Error(`Preserving existing symlink: ${current}. Run rzdev migrate --dry-run before installing.`);
     }
     if (current === resolve(root) || current === dirname(current)) return;
   }
@@ -196,6 +199,10 @@ function installFile(source: string, destination: string, relativePath: string, 
   }
 
   if (destinationStat?.isFile()) {
+    if (context.preserveConfig && !relativePath.startsWith('bundled-plugins' + sep)) {
+      stats.unchanged++;
+      return;
+    }
     if (isSameContent(source, destination)) {
       stats.unchanged++;
       return;
@@ -335,7 +342,7 @@ export function installConfig(options: InstallOptions = {}): InstallStats {
   const stamp = stampNow(now);
   const backupRoot = join(targetDir, '.install-backups', stamp);
   const stats: InstallStats = { added: 0, updated: 0, unchanged: 0, conflicts: 0, skipped: 0, backups: 0 };
-  const context: InstallContext = { targetDir, backupRoot, dryRun, log, warn, stats };
+  const context: InstallContext = { targetDir, backupRoot, dryRun, log, warn, stats, preserveConfig: options.preserveConfig };
   const template = platform === 'win32' ? 'opencode.jsonc' : 'opencode-wsl.jsonc';
   const configSource = join(sourceRoot, 'config', template);
   for (const directory of [
@@ -357,7 +364,7 @@ export function installConfig(options: InstallOptions = {}): InstallStats {
   installPlugins(sourceRoot, targetDir, context);
   warnMissingSecrets(configSource, targetDir, warn);
 
-  if (platform === 'win32') {
+  if (platform === 'win32' && !options.preserveConfig) {
     const worktrunk = join(homeDir, '.config', 'worktrunk', 'config.toml');
     if (isFile(worktrunk)) {
       installFile(worktrunk, join(appDataDir, 'worktrunk', 'config.toml'), 'worktrunk/config.toml',
@@ -474,11 +481,22 @@ export function installPluginDependencies(options: PluginDependencyOptions = {})
   }
 
   mkdirSync(pluginsDir, { recursive: true });
+  if (manifestChanged && existingManifest !== null) {
+    const backup = join(configDir, '.install-backups', stampNow(), 'bundled-plugins', 'package.json');
+    rejectLinks(backup, configDir);
+    mkdirSync(dirname(backup), { recursive: true });
+    copyFileSync(manifestPath, backup, constants.COPYFILE_EXCL);
+    log(`Backed up plugin manifest: ${backup}`);
+  }
   if (manifestChanged) writeFileSync(manifestPath, desiredManifest);
   log(`Installing plugin dependencies: ${label}`);
   const result = runNpmInstall(pluginsDir);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
+  if (result.error || result.status !== 0) {
+    if (manifestChanged) {
+      if (existingManifest === null) unlinkSync(manifestPath);
+      else writeFileSync(manifestPath, existingManifest);
+    }
+    if (result.error) throw result.error;
     throw new Error(`npm install failed for plugin dependencies (exit ${result.status})`);
   }
   log(`Installed plugin dependencies: ${label}`);
