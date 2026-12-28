@@ -7,4 +7,5 @@ targets:
 dependencies:
   apm:
   - rozsazoltan/primitives/skills/pestphp
+  - spatie/freek-dev-php/.claude/skills/pest-testing
   mcp: []

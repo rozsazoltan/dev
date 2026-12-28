@@ -9,4 +9,7 @@ dependencies:
   - rozsazoltan/dev/presets/javascript
   - rozsazoltan/primitives/skills/vue
   - vuejs-ai/skills/skills/vue-best-practices
+  - git: https://github.com/antfu/skills.git
+    path: skills/vue
+    alias: antfu-vue
   mcp: []

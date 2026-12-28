@@ -155,10 +155,10 @@ apm install rozsazoltan/dev/presets/<preset> --target opencode
 | `general` | writing-for-agents, instruction-writing, planning-with-files, project-recon, skill-creator, stack-skill-updater, mcp-builder, architecture-designer, caveman-skills, MengTo Codex workflows, MengTo workflows, `/worktrees`, `/teach-me` |
 | `anti-slop` | deslop, humanizer, hallmark, unslop-anything |
 | `javascript` | antfu, Vite, pnpm, JavaScript and TypeScript, Tailwind CSS, Vitest |
-| `vue` | `javascript` + Vue, Vue best practices |
+| `vue` | `javascript` + Vue, antfu Vue, Vue best practices |
 | `gsap` | GSAP core, frameworks, performance, plugins, React, ScrollTrigger, timelines, utilities |
-| `php` | Pest for PHP |
-| `laravel` | Laravel application and Pest testing skills |
+| `php` | Pest for PHP (primitives + Spatie) |
+| `laravel` | Laravel application and Pest testing skills (primitives + Spatie) |
 | `mariadb` | MariaDB SQL, schema, migration, REST, and Laravel skills from `rozsazoltan/primitives` |
 | `rust` | Apollo Rust best practices, Rust and Rust testing |
 | `tauri` | `rust` preset |
