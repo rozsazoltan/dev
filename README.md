@@ -152,21 +152,29 @@ apm install rozsazoltan/dev/presets/<preset> --target opencode
 | Preset | Contents |
 | --- | --- |
 | `global` | `general` + `anti-slop` + `hindsight` |
-| `general` | writing-for-agents, instruction-writing, planning-with-files, skill-creator, mcp-builder, `/worktrees`, `/teach-me` |
-| `anti-slop` | deslop, humanizer, hallmark |
-| `javascript` | antfu, Vite, Vitest, pnpm |
-| `vue` | `javascript` + Vue |
+| `general` | writing-for-agents, instruction-writing, planning-with-files, project-recon, skill-creator, stack-skill-updater, mcp-builder, `/worktrees`, `/teach-me` |
+| `anti-slop` | deslop, humanizer, hallmark, unslop-anything |
+| `architecture` | architecture-designer |
+| `caveman` | caveman-skills |
+| `javascript` | antfu, Vite, pnpm, JavaScript and TypeScript, Vitest |
+| `vue` | `javascript` + Vue, Vue best practices |
 | `gsap` | GSAP core, frameworks, performance, plugins, React, ScrollTrigger, timelines, utilities |
-| `php` / `laravel` | Pest 4 only; no general PHP or Laravel skill yet |
+| `php` | Pest for PHP |
+| `laravel` | Laravel application and Pest testing skills |
 | `mariadb` | MariaDB SQL, schema, migration, REST, and Laravel skills from `rozsazoltan/primitives` |
-| `rust` / `tauri` | Apollo Rust best practices; no Cargo or Tauri skill yet |
+| `rust` | Apollo Rust best practices, Rust and Rust testing |
+| `tauri` | `rust` preset |
+| `tailwindcss` | Tailwind CSS v4 and v3 skills |
 | `oxc-migration` | migrate-oxlint, migrate-oxfmt |
 | `marketing` | 20 marketing subagents from `rozsazoltan/primitives` |
 | `design` | MengTo web design, UI, and SVG illustration skills |
 | `video` | MengTo video, procedural film, and media skills |
 | `3d` | MengTo Three.js and 3D scene skills |
 | `game` | MengTo game development and combat skills |
-| `hindsight` | article memory and recall skills |
+| `codex` | MengTo Codex workflows, prompts, and agent task patterns |
+| `macos` | MengTo native Mac app development workflows |
+| `workflow` | MengTo reusable agent and project workflows |
+| `hindsight` | article memory, recall, and knowledge bank read/write skills |
 
 Presets are self-contained; APM deduplicates overlaps and pins the result in `apm.lock.yaml`. Run `apm update` in a consuming project to pick up preset changes. Generated output such as `.agents/skills/` stays out of Git; third-party skills keep their licenses.
 

@@ -6,5 +6,5 @@ targets:
 - opencode
 dependencies:
   apm:
-  - spatie/freek.dev/.claude/skills/pest-testing
+  - rozsazoltan/primitives/skills/pestphp
   mcp: []

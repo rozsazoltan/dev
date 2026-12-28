@@ -1,10 +1,10 @@
 name: dev-tauri
 version: 1.0.0
-description: Rust foundations for Tauri projects.
+description: Rust foundations and testing for Tauri projects.
 author: rozsazoltan
 targets:
 - opencode
 dependencies:
   apm:
-  - apollographql/skills/skills/rust-best-practices
+  - rozsazoltan/dev/presets/rust
   mcp: []

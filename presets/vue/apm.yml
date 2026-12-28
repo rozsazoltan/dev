@@ -1,12 +1,12 @@
 name: dev-vue
 version: 1.0.0
-description: Vue 3 on top of the JavaScript preset.
+description: Vue 3 on top of the JavaScript preset with Vue best practices.
 author: rozsazoltan
 targets:
 - opencode
 dependencies:
   apm:
   - rozsazoltan/dev/presets/javascript
-  - antfu/skills/skills/vue
+  - rozsazoltan/primitives/skills/vue
   - vuejs-ai/skills/skills/vue-best-practices
   mcp: []

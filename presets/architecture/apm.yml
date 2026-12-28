@@ -1,0 +1,12 @@
+name: dev-architecture
+version: 1.0.0
+description: Architecture design, migration, API contract and ADR skills.
+author: rozsazoltan
+
+targets:
+  - opencode
+
+dependencies:
+  apm:
+    - rozsazoltan/primitives/skills/architecture-designer
+  mcp: []

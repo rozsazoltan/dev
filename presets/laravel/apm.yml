@@ -1,10 +1,11 @@
 name: dev-laravel
 version: 1.0.0
-description: Laravel testing with Pest (no dedicated Laravel skill selected).
+description: Laravel application and Pest testing skills.
 author: rozsazoltan
 targets:
 - opencode
 dependencies:
   apm:
-  - spatie/freek.dev/.claude/skills/pest-testing
+  - rozsazoltan/primitives/skills/laravel
+  - rozsazoltan/primitives/skills/pestphp
   mcp: []

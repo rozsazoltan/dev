@@ -1,10 +1,12 @@
 name: dev-rust
 version: 1.0.0
-description: Rust development best practices.
+description: Rust, Cargo, testing and Apollo best practices.
 author: rozsazoltan
 targets:
 - opencode
 dependencies:
   apm:
   - apollographql/skills/skills/rust-best-practices
+  - rozsazoltan/primitives/skills/rust
+  - rozsazoltan/primitives/skills/rust-testing
   mcp: []

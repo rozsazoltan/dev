@@ -1,0 +1,12 @@
+name: dev-tailwindcss
+version: 1.0.0
+description: Tailwind CSS v4 and v3 implementation, configuration and migration skills.
+author: rozsazoltan
+
+targets:
+  - opencode
+
+dependencies:
+  apm:
+    - rozsazoltan/primitives/skills/tailwindcss
+  mcp: []
