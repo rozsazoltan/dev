@@ -110,7 +110,6 @@ Before running the first publish, verify the remaining release gates:
 | `packages/` | CLI packages (currently `gwt`) |
 | `scripts/` | Local helpers, including the OpenCode Desktop PowerShell helper |
 | `.apm/` | Snapshots of user-level APM settings |
-| `.github/workflows/update-apm-skills.yml` | Manual APM update workflow that opens a pull request |
 
 Third-party skills come from their own repositories. First-party skills live in [`rozsazoltan/skills`](https://github.com/rozsazoltan/skills).
 
