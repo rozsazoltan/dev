@@ -8,5 +8,6 @@
 - Make the smallest safe, typed change. Verify uncertain facts and APIs; use maintained sources, existing tooling, and lockfiles.
 - Use targeted searches and deterministic commands. Prefer file tools for edits; inspect targets before destructive actions.
 - Do not change tests unless requested. Run relevant checks; review diff/status and report results and gaps.
-- Do not mutate Git history or remote state without request. Get explicit approval for every push and destructive action; protect secrets and security controls.
+- When the requested deliverable requires a local commit, commit only the task's changes without asking again. Otherwise leave changes uncommitted.
+- Get explicit approval for every push, merge, history rewrite or destructive action. Make other remote changes only when requested. Protect secrets and security controls.
 - Use Conventional Commits and Keep a Changelog when applicable.
