@@ -26,9 +26,9 @@
 //   mariadb, mysql          running SQL                    -> db.execute_sql(_script)
 //   mariadb-shell, mysqlsh  SQL mode                       -> db.execute_sql(_script)
 //                           `-- <object> <method>` calls   -> the matching tool
-//   mariadb-dump            piped into another client      -> util.copy_*
+//   mariadb-dump            piped into another client      -> util.copy
 // Everything else - --version and --help, Python or JavaScript mode, a dump
-// written to a file, `-- mcp setup`, an API call no tool wraps (but an msm or dba one left to the VS Code extension) - is let through,
+// written to a file, `-- mcp setup`, an API call no tool wraps (but an msm or dba one left to the user) - is let through,
 // so the agent keeps every feature the tools do not have yet.
 //
 // A port of the bash hook the Claude Code and Codex plugins ship
@@ -42,41 +42,40 @@
  * the MCP tool that wraps it.
  */
 const COVERED_API = new Map([
-  ["util.dump_instance", "util.dump_instance"],
-  ["util.dump_schemas", "util.dump_schemas"],
-  ["util.dump_tables", "util.dump_tables"],
+  ["util.dump_instance", "util.dump"],
+  ["util.dump_schemas", "util.dump"],
+  ["util.dump_tables", "util.dump"],
   ["util.export_table", "util.export_table"],
   ["util.load_dump", "util.load_dump"],
   ["util.import_table", "util.import_table"],
-  ["util.copy_instance", "util.copy_instance"],
-  ["util.copy_schemas", "util.copy_schemas"],
-  ["util.copy_tables", "util.copy_tables"],
-  ["sandbox.deploy", "sandbox.deploy"],
-  ["sandbox.start", "sandbox.start"],
-  ["sandbox.stop", "sandbox.stop"],
-  ["sandbox.kill", "sandbox.kill"],
-  ["sandbox.delete", "sandbox.delete"],
+  ["util.copy_instance", "util.copy"],
+  ["util.copy_schemas", "util.copy"],
+  ["util.copy_tables", "util.copy"],
+  ["sandbox.deploy", "sandbox.run_action"],
+  ["sandbox.start", "sandbox.run_action"],
+  ["sandbox.stop", "sandbox.run_action"],
+  ["sandbox.kill", "sandbox.run_action"],
+  ["sandbox.delete", "sandbox.run_action"],
   ["msm.create_new_project_folder", "msm.create_project"],
-  ["msm.list_projects", "msm.list_projects"],
+  ["msm.list_projects", "msm.get_project"],
   ["msm.drop_schema_object", "msm.set_schema_statements"],
   ["msm.drop_rest_object", "msm.set_schema_statements"],
   ["msm.edit_schema", "msm.edit_schema"],
-  ["msm.prepare_release", "msm.prepare_release"],
-  ["msm.generate_deployment_script", "msm.generate_deployment_script"],
+  ["msm.prepare_release", "msm.run_release_action"],
+  ["msm.generate_deployment_script", "msm.run_release_action"],
   ["msm.deploy_schema", "msm.deploy_schema"],
-  ["msm.list_live_schema_objects", "msm.list_live_schema_objects"],
-  ["msm.import_live_schema", "msm.import_live_schema"],
-  ["msm.import_schema_reference", "msm.import_schema_reference"],
+  ["msm.list_live_schema_objects", "msm.import_schema"],
+  ["msm.import_live_schema", "msm.import_schema"],
+  ["msm.import_schema_reference", "msm.import_schema"],
   ["msm.compare_schema", "msm.compare_schema"],
   ["msm.list_extensions", "msm.list_extensions"],
   ["msm.run_extension", "msm.run_extension"],
-  ["msm.import_workbench_model", "msm.import_workbench_model"],
+  ["msm.import_workbench_model", "msm.import_schema"],
   ["msm.list_schema_diagrams", "msm.get_schema_diagrams"],
   ["msm.create_schema_diagram", "msm.edit_schema_diagram"],
   ["msm.layout_schema_diagram", "msm.edit_schema_diagram"],
   ["msm.rename_schema_diagram", "msm.edit_schema_diagram"],
   ["msm.remove_schema_diagram", "msm.edit_schema_diagram"],
-  ["rest.version", "rest.version"],
 ]);
 
 /**
@@ -88,41 +87,39 @@ const COVERED_API = new Map([
  * entry continues past it.
  */
 const COVERED_NESTED_API = new Map([
-  ["msm.get.project_information", "msm.get_project_information"],
-  ["msm.get.released_versions", "msm.get_project_information"],
-  ["msm.get.last_released_version", "msm.get_project_information"],
-  ["msm.get.last_deployment_version", "msm.get_project_information"],
-  ["msm.get.sql_content_from_section", "msm.get_section_sql_content"],
-  ["msm.get.deployment_script_versions", "msm.get_project_information"],
+  ["msm.get.project_information", "msm.get_project"],
+  ["msm.get.released_versions", "msm.get_project"],
+  ["msm.get.last_released_version", "msm.get_project"],
+  ["msm.get.last_deployment_version", "msm.get_project"],
+  ["msm.get.sql_content_from_section", "msm.get_project"],
+  ["msm.get.deployment_script_versions", "msm.get_project"],
   ["msm.get.schema_diagrams", "msm.get_schema_diagrams"],
-  ["msm.set.development_version", "msm.set_development_version"],
+  ["msm.set.development_version", "msm.run_release_action"],
   ["msm.set.section_sql_content", "msm.set_section_sql_content"],
   ["msm.set.schema_diagram", "msm.edit_schema_diagram"],
   ["msm.set.schema_statements", "msm.set_schema_statements"],
   ["msm.set.rest_statements", "msm.set_schema_statements"],
   ["rest.dump.service", "rest.dump_service"],
-  ["rest.dump.service_project", "rest.dump_service_project"],
+  ["rest.dump.service_project", "rest.dump_service"],
   ["rest.dump.sdk_service_files", "rest.dump_sdk_service_files"],
-  ["rest.dump.audit_log", "rest.dump_audit_log"],
-  ["rest.get.sdk_base_classes", "rest.get_sdk_base_classes"],
-  ["rest.get.sdk_options", "rest.get_sdk_options"],
-  ["rest.get.sdk_service_classes", "rest.get_sdk_service_classes"],
-  ["rest.get.runtime_management_code", "rest.get_runtime_management_code"],
-  ["rest.get.file_mrs_script_definitions", "rest.get_file_mrs_script_definitions"],
-  ["rest.get.folder_mrs_script_definitions", "rest.get_folder_mrs_script_definitions"],
-  ["rest.get.folder_mrs_script_language", "rest.get_folder_mrs_script_language"],
   ["rest.load.service", "rest.load_service"],
-  ["rest.load.service_project", "rest.load_service_project"],
+  ["rest.load.service_project", "rest.load_service"],
   ["rest.load.content_set", "rest.load_content_set"],
-  ["dba.list.vendors", "dba.list_vendors"],
-  ["dba.list.vendor.object_support", "dba.list_vendor_object_support"],
-  ["dba.get.vendor.object_info", "dba.get_vendor_object_info"],
-  ["dba.get.vendor.object_settings_info", "dba.get_vendor_object_settings_info"],
-  ["dba.validate.vendor.object_settings", "dba.validate_vendor_object_settings"],
-  ["dba.get.vendor.object_status", "dba.get_vendor_object_status"],
-  ["dba.list.vendor.objects", "dba.list_vendor_objects"],
-  ["dba.create.vendor.object", "dba.create_vendor_object"],
-  ["dba.delete.vendor.object", "dba.delete_vendor_object"],
+  ["dba.list.vendors", "dba.get_vendor_info"],
+  ["dba.list.vendor.object_support", "dba.get_vendor_info"],
+  ["dba.get.vendor.object_info", "dba.get_vendor_info"],
+  ["dba.get.vendor.object_settings_info", "dba.get_vendor_info"],
+  ["dba.validate.vendor.object_settings", "dba.change_vendor_object"],
+  ["dba.get.vendor.object_status", "dba.get_vendor_info"],
+  ["dba.list.vendor.objects", "dba.get_vendor_info"],
+  ["dba.create.vendor.object", "dba.change_vendor_object"],
+  ["dba.delete.vendor.object", "dba.change_vendor_object"],
+  ["dba.get.topology", "dba.get_topology"],
+  ["dba.edit.topology", "dba.edit_topology"],
+  ["dba.get.deployment", "dba.get_deployment"],
+  ["dba.run.action", "dba.run_action"],
+  ["dba.get.packages", "dba.get_topology"],
+  ["dba.change.packages", "dba.run_action"],
 ]);
 
 /**
@@ -153,10 +150,27 @@ const USE_THE_EXTENSION =
   "none is served to you for this; ask the user to do it in the MariaDB VS Code extension";
 
 /**
- * The groups both lists name, as <object>.<group>, and the groups in them, as
+ * The dba settings only the user makes, with `mcp setup`: no MCP tool sets
+ * them for an agent, and the denial says so.
+ */
+const USER_ONLY_API = new Set([
+  "dba.set.api_key",
+  "dba.set.s3_target",
+  "dba.delete.s3_target",
+  "dba.set.package_repository",
+]);
+
+const USE_MCP_SETUP =
+  "none is served to you for this; " +
+  "ask the user to set it themselves with mariadb-shell -- mcp setup";
+
+/**
+ * The groups the lists name, as <object>.<group>, and the groups in them, as
  * <object>.<group>.<group>.
  */
-const GROUPS = new Set([...COVERED_NESTED_API.keys(), ...EXTENSION_ONLY_API].flatMap((path) => {
+const GROUPS = new Set([
+  ...COVERED_NESTED_API.keys(), ...EXTENSION_ONLY_API, ...USER_ONLY_API,
+].flatMap((path) => {
   const parts = path.split(".");
   return parts.slice(2).map((_, k) => parts.slice(0, k + 2).join("."));
 }));
@@ -174,8 +188,8 @@ const USE_SQL_TOOLS =
   "run the SQL with db.connect and db.execute_sql, or db.execute_sql_script " +
   "(it takes a file_path for a .sql file), instead";
 const USE_COPY_TOOLS =
-  "copy between servers with util.copy_instance, util.copy_schemas or " +
-  "util.copy_tables instead (a dump written to a file is fine)";
+  "copy between servers with util.copy instead " +
+  "(a dump written to a file is fine)";
 
 /** The environment variable that turns the guard off. */
 export const ALLOW_ENV = "MARIADB_PLUGIN_ALLOW_CLI";
@@ -195,7 +209,7 @@ export function blockReason(finding: Finding): string {
     `${finding.use}. ` +
     "Never ask for or pass a database password: open a server with db.connect, and " +
     "if it is not in db.list_connections, ask the user to add it with " +
-    "`mariadb-shell -- mcp setup`. What no MCP tool covers is not blocked, apart from the msm and dba functions left to the MariaDB VS Code extension. If the " +
+    "`mariadb-shell -- mcp setup`. What no MCP tool covers is not blocked, apart from the msm and dba functions left to the user. If the " +
     "user wants you to run the clients anyway, they can start the agent with " +
     `${ALLOW_ENV}=1.`
   );
@@ -210,8 +224,8 @@ export const SYSTEM_PROMPT_RULE =
   "by running mariadb, mysql, mariadb-shell, mysqlsh or mariadb-dump from a " +
   "shell, which is blocked where a tool covers the task. A client is fine for " +
   "what no tool covers. Never ask for, or put into a command, a database " +
-  "password; deploy a sandbox with a freshly generated random password, which " +
-  "is stored with its connection. If a server is not in db.list_connections, " +
+  "password; deploy a sandbox without naming one: it gets a random password, " +
+  "stored with its connection. If a server is not in db.list_connections, " +
   "ask the user to add it with `mariadb-shell -- mcp setup`.";
 
 /** Is the guard turned off in this environment? */
@@ -268,6 +282,7 @@ function checkShell(name: string, args: string[]): Finding | null {
     if (w >= words.length) return null;
     path = `${path}.${snakeCase(words[w])}`;
     if (EXTENSION_ONLY_API.has(path)) return { client: name, use: USE_THE_EXTENSION };
+    if (USER_ONLY_API.has(path)) return { client: name, use: USE_MCP_SETUP };
     const tool = list.get(path);
     return tool ? { client: name, use: `call the MCP tool ${tool} instead` } : null;
   }
