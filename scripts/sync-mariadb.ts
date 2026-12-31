@@ -1,5 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFile, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const repo = 'mariadb-corporation/ai-plugins'
 const path = 'opencode/dev-plugin/lib/cli-guard.ts'
@@ -11,17 +15,33 @@ if (args.length > 1 || (args.length && args[0] !== '--check')) {
   throw new Error('Usage: node scripts/sync-mariadb.mjs [--check]')
 }
 
-async function download(url: string): Promise<Response> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
-  return response
+async function readGuard(pin = process.env.MARIADB_GUARD_REVISION) {
+  if (pin !== undefined && !/^[a-f0-9]{40}$/.test(pin)) throw new Error('Expected a full upstream commit SHA')
+  const cwd = await mkdtemp(join(tmpdir(), 'mariadb-guard-'))
+  const git = (...args: string[]) => execFileSync('git', args, {
+    cwd, timeout: 30000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  })
+  try {
+    git('init', '--quiet', '--bare', '--object-format=sha1')
+    for (let attempt = 1; ; attempt++) {
+      try {
+        git('fetch', '--quiet', '--depth=1', '--no-tags', `https://github.com/${repo}.git`, pin ?? 'HEAD')
+        break
+      } catch (error) {
+        if (attempt === 3) throw error
+        console.warn(`Guard fetch failed (attempt ${attempt}/3); retrying`)
+        await delay(attempt * 1000)
+      }
+    }
+    const revision = git('rev-parse', '--verify', 'FETCH_HEAD^{commit}').toString().trim()
+    if (pin !== undefined && pin !== revision) throw new Error('Unexpected upstream commit SHA')
+    return { revision, source: git('cat-file', 'blob', `${revision}:${path}`) }
+  } finally {
+    await rm(cwd, { recursive: true, force: true })
+  }
 }
 
-const revision = process.env.MARIADB_GUARD_REVISION ??
-  (await (await download(`https://api.github.com/repos/${repo}/commits/HEAD`)).json()).sha
-if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Expected a full upstream commit SHA')
-const response = await download(`https://raw.githubusercontent.com/${repo}/${revision}/${path}`)
-const source = Buffer.from(await response.arrayBuffer())
+const { revision, source } = await readGuard()
 const text = source.toString()
 if (!text.includes('GNU General Public License, version 2.0') || !text.includes('export function findClient(')) {
   throw new Error('Unexpected MariaDB Guard license or API; review upstream manually')
